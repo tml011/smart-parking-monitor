@@ -1,0 +1,33 @@
+# Smart Parking Engine (Rust)
+
+Модуль видеоаналитики: чтение MP4/RTSP через `ffmpeg`, ONNX-инференс (`ort`), IoU-трекинг, проверка ROI-зон и отправка событий/занятости/heartbeat в FastAPI.
+
+## Требования
+- Rust (edition 2024)
+- `ffmpeg` и `ffprobe` в `PATH`
+- Веса модели `rust_dev/best_nms.onnx` и конфиги `rust_dev/inference.yaml`, `rust_dev/model_manifest_latest.json`
+
+## Сборка
+```powershell
+cd engine
+cargo build --release
+```
+
+## Команды запуска (из папки `engine/`)
+
+1. Сверка детектора с эталоном (`cam-01_check_40s.jpg`):
+```powershell
+cargo run --release -- --check-image ..\docs\demo\cam-01_check_40s.jpg --check-golden ..\ml\reports\ru_parking_check\cam-01_check_40s.json
+```
+
+2. Офлайн-прогон видео без бэкенда (только лог в консоль):
+```powershell
+cargo run --release -- --source ..\docs\demo\demo_parking.mp4 --no-send
+```
+
+3. Живая работа с FastAPI (сервер запущен на `http://127.0.0.1:8000`):
+```powershell
+cargo run --release -- --source ..\docs\demo\demo_parking.mp4 --realtime --server [http://127.0.0.1:8000](http://127.0.0.1:8000)
+```
+
+Основные флаги: `--fps` (по умолчанию `5.0`), `--realtime` (темп реального времени для MP4), `--roi` (локальный фолбэк `../roi_config.json`), `--cross-class-iou` (подавление межклассовых дублей, по умолчанию `0.65`).

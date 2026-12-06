@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use serde::Deserialize;
 use anyhow::Result;
 use std::collections::HashMap;
