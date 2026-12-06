@@ -16,3 +16,4 @@ data/
 backend/storage/
 .pytest_cache/
 node_modules/
+*.mp4
