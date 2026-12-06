@@ -1,0 +1,6 @@
+{
+  "name": "smart-parking-ui-checks",
+  "private": true,
+  "scripts": { "test:ui": "node tests/ui.cjs" },
+  "devDependencies": { "jsdom": "26.1.0" }
+}

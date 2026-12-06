@@ -12,5 +12,9 @@ data/
 *.engine
 
 *.zip
+.venv-web/
+backend/storage/
+.pytest_cache/
+node_modules/
 target/
 *.dll

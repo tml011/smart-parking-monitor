@@ -1,0 +1,161 @@
+{
+  "$defs": {
+    "ReferenceFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "maximum": 8192,
+          "minimum": 1,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "maximum": 8192,
+          "minimum": 1,
+          "title": "Height",
+          "type": "integer"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{32}\\.jpg$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "title": "ReferenceFrame",
+      "type": "object"
+    },
+    "Zone": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "parking",
+            "no_stop",
+            "exit"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "polygon": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 100,
+          "minItems": 3,
+          "title": "Polygon",
+          "type": "array"
+        },
+        "anchor": {
+          "const": "bottom_center",
+          "default": "bottom_center",
+          "title": "Anchor",
+          "type": "string"
+        },
+        "min_overlap": {
+          "default": 0.1,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Min Overlap",
+          "type": "number"
+        },
+        "max_duration_sec": {
+          "default": 120,
+          "exclusiveMinimum": 0,
+          "maximum": 604800,
+          "title": "Max Duration Sec",
+          "type": "number"
+        },
+        "allowed_classes": {
+          "items": {
+            "enum": [
+              "car",
+              "truck",
+              "bus",
+              "motorcycle"
+            ],
+            "type": "string"
+          },
+          "title": "Allowed Classes",
+          "type": "array"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "polygon"
+      ],
+      "title": "Zone",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "camera_id": {
+      "const": "cam-01",
+      "default": "cam-01",
+      "title": "Camera Id",
+      "type": "string"
+    },
+    "reference_frame": {
+      "$ref": "#/$defs/ReferenceFrame"
+    },
+    "zones": {
+      "items": {
+        "$ref": "#/$defs/Zone"
+      },
+      "maxItems": 200,
+      "title": "Zones",
+      "type": "array"
+    }
+  },
+  "required": [
+    "reference_frame"
+  ],
+  "title": "ROIConfig",
+  "type": "object"
+}
