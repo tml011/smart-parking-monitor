@@ -10,3 +10,5 @@ data/
 *.pt
 *.pth
 *.engine
+
+*.zip
