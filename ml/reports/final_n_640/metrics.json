@@ -1,0 +1,68 @@
+{
+  "weights": "C:\\parking\\ml_ro\\ml\\runs\\final_n_640\\weights\\best.pt",
+  "data": "C:\\parking\\ml_ro\\ml\\configs\\dataset.yaml",
+  "split": "test",
+  "imgsz": 640,
+  "conf": 0.001,
+  "iou": 0.6,
+  "overall": {
+    "metrics/precision(B)": 0.7407880474386307,
+    "metrics/recall(B)": 0.5549084557250412,
+    "metrics/mAP50(B)": 0.6131386969318117,
+    "metrics/mAP50-95(B)": 0.46173460679923667,
+    "fitness": 0.46173460679923667
+  },
+  "per_class": [
+    {
+      "Class": "car",
+      "Images": 451,
+      "Instances": 2650,
+      "Box-P": 0.83287,
+      "Box-R": 0.80151,
+      "Box-F1": 0.81689,
+      "mAP50": 0.85608,
+      "mAP75": 0.77329,
+      "mAP50-95": 0.65618
+    },
+    {
+      "Class": "truck",
+      "Images": 45,
+      "Instances": 67,
+      "Box-P": 0.41996,
+      "Box-R": 0.35663,
+      "Box-F1": 0.38571,
+      "mAP50": 0.36387,
+      "mAP75": 0.28643,
+      "mAP50-95": 0.26136
+    },
+    {
+      "Class": "bus",
+      "Images": 204,
+      "Instances": 277,
+      "Box-P": 0.84214,
+      "Box-R": 0.81588,
+      "Box-F1": 0.82881,
+      "mAP50": 0.86341,
+      "mAP75": 0.79933,
+      "mAP50-95": 0.71678
+    },
+    {
+      "Class": "motorcycle",
+      "Images": 19,
+      "Instances": 57,
+      "Box-P": 0.86818,
+      "Box-R": 0.24561,
+      "Box-F1": 0.3829,
+      "mAP50": 0.3692,
+      "mAP75": 0.21019,
+      "mAP50-95": 0.21263
+    }
+  ],
+  "speed_ms": {
+    "preprocess": 0.615464645964705,
+    "inference": 2.25859434282727,
+    "loss": 0.00037777877290441533,
+    "postprocess": 0.7852181825184762
+  },
+  "save_dir": "C:\\parking\\ml_ro\\runs\\detect\\ml\\runs\\val\\eval"
+}

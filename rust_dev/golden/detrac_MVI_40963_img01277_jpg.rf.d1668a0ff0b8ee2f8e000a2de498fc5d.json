@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0",
+  "model": "rust_dev\\best_nms.onnx",
+  "output_kind": "nms",
+  "class_space": "project4",
+  "class_map": {
+    "0": {
+      "project_id": 0,
+      "name": "car"
+    },
+    "1": {
+      "project_id": 1,
+      "name": "truck"
+    },
+    "2": {
+      "project_id": 2,
+      "name": "bus"
+    },
+    "3": {
+      "project_id": 3,
+      "name": "motorcycle"
+    }
+  },
+  "input_size": [
+    640,
+    640
+  ],
+  "image": "detrac_MVI_40963_img01277_jpg.rf.d1668a0ff0b8ee2f8e000a2de498fc5d.jpg",
+  "source_image": "C:\\Users\\s119h\\AppData\\Local\\Temp\\opencode\\golden_source\\detrac_MVI_40963_img01277_jpg.rf.d1668a0ff0b8ee2f8e000a2de498fc5d.jpg",
+  "width": 640,
+  "height": 640,
+  "detections": [
+    {
+      "class_id": 2,
+      "source_class_id": 2,
+      "class_name": "bus",
+      "confidence": 0.9081745147705078,
+      "bbox_xyxy": [
+        162.13619995117188,
+        3.1351470947265625,
+        263.5416259765625,
+        241.34780883789062
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8521758913993835,
+      "bbox_xyxy": [
+        543.3644409179688,
+        89.43902587890625,
+        593.1205444335938,
+        152.26731872558594
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8380960822105408,
+      "bbox_xyxy": [
+        535.7112426757812,
+        8.420907974243164,
+        574.98974609375,
+        53.49931335449219
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.6962445974349976,
+      "bbox_xyxy": [
+        367.2594909667969,
+        0.21673822402954102,
+        389.54779052734375,
+        10.232873916625977
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.6247519850730896,
+      "bbox_xyxy": [
+        591.9644775390625,
+        0.0,
+        627.3373413085938,
+        17.62274169921875
+      ]
+    }
+  ]
+}

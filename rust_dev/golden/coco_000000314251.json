@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.0",
+  "model": "rust_dev\\best_nms.onnx",
+  "output_kind": "nms",
+  "class_space": "project4",
+  "class_map": {
+    "0": {
+      "project_id": 0,
+      "name": "car"
+    },
+    "1": {
+      "project_id": 1,
+      "name": "truck"
+    },
+    "2": {
+      "project_id": 2,
+      "name": "bus"
+    },
+    "3": {
+      "project_id": 3,
+      "name": "motorcycle"
+    }
+  },
+  "input_size": [
+    640,
+    640
+  ],
+  "image": "coco_000000314251.jpg",
+  "source_image": "C:\\Users\\s119h\\AppData\\Local\\Temp\\opencode\\golden_source\\coco_000000314251.jpg",
+  "width": 640,
+  "height": 480,
+  "detections": [
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.8205432891845703,
+      "bbox_xyxy": [
+        150.20840454101562,
+        336.3376159667969,
+        188.16107177734375,
+        396.45947265625
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.7830066680908203,
+      "bbox_xyxy": [
+        42.582271575927734,
+        384.627685546875,
+        127.32637786865234,
+        477.78564453125
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.675491213798523,
+      "bbox_xyxy": [
+        229.34286499023438,
+        331.07666015625,
+        252.30442810058594,
+        374.804931640625
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.6263427138328552,
+      "bbox_xyxy": [
+        96.18135070800781,
+        384.43304443359375,
+        127.98497009277344,
+        477.59429931640625
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.6075553894042969,
+      "bbox_xyxy": [
+        113.49127197265625,
+        342.1734313964844,
+        144.4897003173828,
+        382.4336853027344
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.5814579129219055,
+      "bbox_xyxy": [
+        285.9652099609375,
+        309.65301513671875,
+        303.34625244140625,
+        330.88897705078125
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.4074314832687378,
+      "bbox_xyxy": [
+        199.1121063232422,
+        325.29156494140625,
+        216.363037109375,
+        363.1332092285156
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.37942060828208923,
+      "bbox_xyxy": [
+        260.42633056640625,
+        306.36700439453125,
+        271.1839904785156,
+        326.9641418457031
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.37275180220603943,
+      "bbox_xyxy": [
+        182.12281799316406,
+        327.8633117675781,
+        199.50596618652344,
+        356.2547912597656
+      ]
+    }
+  ]
+}

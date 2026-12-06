@@ -1,0 +1,15 @@
+model:
+  path: best_nms.onnx
+  # project4: 0 car, 1 truck, 2 bus, 3 motorcycle
+  class_space: project4
+  class_map_file: model_manifest_latest.json
+  input_size: [640, 640]
+  # conf запечён в NMS-ONNX на 0.10; здесь можно только поднять.
+  conf_threshold: 0.25
+  # iou запечён в NMS-ONNX на 0.45; для raw применяется в Rust.
+  iou_threshold: 0.45
+  classes:
+    0: car
+    1: truck
+    2: bus
+    3: motorcycle

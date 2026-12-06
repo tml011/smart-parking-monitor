@@ -1,0 +1,130 @@
+{
+  "schema_version": "1.0",
+  "model": "rust_dev\\best_nms.onnx",
+  "output_kind": "nms",
+  "class_space": "project4",
+  "class_map": {
+    "0": {
+      "project_id": 0,
+      "name": "car"
+    },
+    "1": {
+      "project_id": 1,
+      "name": "truck"
+    },
+    "2": {
+      "project_id": 2,
+      "name": "bus"
+    },
+    "3": {
+      "project_id": 3,
+      "name": "motorcycle"
+    }
+  },
+  "input_size": [
+    640,
+    640
+  ],
+  "image": "detrac_MVI_40181_img01640_jpg.rf.fb0ed803037aee0dd5932da373271100.jpg",
+  "source_image": "C:\\Users\\s119h\\AppData\\Local\\Temp\\opencode\\golden_source\\detrac_MVI_40181_img01640_jpg.rf.fb0ed803037aee0dd5932da373271100.jpg",
+  "width": 640,
+  "height": 640,
+  "detections": [
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8965197801589966,
+      "bbox_xyxy": [
+        270.00811767578125,
+        129.0983123779297,
+        408.4474792480469,
+        240.43972778320312
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.847066342830658,
+      "bbox_xyxy": [
+        108.21102905273438,
+        45.18989562988281,
+        182.62930297851562,
+        109.84066009521484
+      ]
+    },
+    {
+      "class_id": 2,
+      "source_class_id": 2,
+      "class_name": "bus",
+      "confidence": 0.837492823600769,
+      "bbox_xyxy": [
+        82.03329467773438,
+        0.0,
+        243.25527954101562,
+        72.47129821777344
+      ]
+    },
+    {
+      "class_id": 2,
+      "source_class_id": 2,
+      "class_name": "bus",
+      "confidence": 0.6683460474014282,
+      "bbox_xyxy": [
+        0.0,
+        0.0,
+        63.494895935058594,
+        29.58356475830078
+      ]
+    },
+    {
+      "class_id": 1,
+      "source_class_id": 1,
+      "class_name": "truck",
+      "confidence": 0.5207831263542175,
+      "bbox_xyxy": [
+        81.5648193359375,
+        0.0,
+        247.1764678955078,
+        71.87675476074219
+      ]
+    },
+    {
+      "class_id": 1,
+      "source_class_id": 1,
+      "class_name": "truck",
+      "confidence": 0.444121390581131,
+      "bbox_xyxy": [
+        186.96231079101562,
+        0.0,
+        248.04910278320312,
+        71.71823120117188
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.26874488592147827,
+      "bbox_xyxy": [
+        461.13116455078125,
+        0.05954408645629883,
+        541.2608032226562,
+        30.793174743652344
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.2537838816642761,
+      "bbox_xyxy": [
+        180.57225036621094,
+        0.0,
+        230.47186279296875,
+        18.543630599975586
+      ]
+    }
+  ]
+}

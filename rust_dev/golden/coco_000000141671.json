@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0",
+  "model": "rust_dev\\best_nms.onnx",
+  "output_kind": "nms",
+  "class_space": "project4",
+  "class_map": {
+    "0": {
+      "project_id": 0,
+      "name": "car"
+    },
+    "1": {
+      "project_id": 1,
+      "name": "truck"
+    },
+    "2": {
+      "project_id": 2,
+      "name": "bus"
+    },
+    "3": {
+      "project_id": 3,
+      "name": "motorcycle"
+    }
+  },
+  "input_size": [
+    640,
+    640
+  ],
+  "image": "coco_000000141671.jpg",
+  "source_image": "C:\\Users\\s119h\\AppData\\Local\\Temp\\opencode\\golden_source\\coco_000000141671.jpg",
+  "width": 640,
+  "height": 335,
+  "detections": [
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.7561012506484985,
+      "bbox_xyxy": [
+        101.07139587402344,
+        212.86672973632812,
+        149.5048828125,
+        244.01235961914062
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.747325599193573,
+      "bbox_xyxy": [
+        316.1864929199219,
+        278.55096435546875,
+        382.4364318847656,
+        325.53680419921875
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.547933042049408,
+      "bbox_xyxy": [
+        354.3257751464844,
+        245.59268188476562,
+        411.9275817871094,
+        279.80419921875
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.36567234992980957,
+      "bbox_xyxy": [
+        237.9905548095703,
+        188.65512084960938,
+        286.1414794921875,
+        218.29132080078125
+      ]
+    }
+  ]
+}

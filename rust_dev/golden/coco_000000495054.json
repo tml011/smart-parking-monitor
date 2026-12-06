@@ -1,0 +1,118 @@
+{
+  "schema_version": "1.0",
+  "model": "rust_dev\\best_nms.onnx",
+  "output_kind": "nms",
+  "class_space": "project4",
+  "class_map": {
+    "0": {
+      "project_id": 0,
+      "name": "car"
+    },
+    "1": {
+      "project_id": 1,
+      "name": "truck"
+    },
+    "2": {
+      "project_id": 2,
+      "name": "bus"
+    },
+    "3": {
+      "project_id": 3,
+      "name": "motorcycle"
+    }
+  },
+  "input_size": [
+    640,
+    640
+  ],
+  "image": "coco_000000495054.jpg",
+  "source_image": "C:\\Users\\s119h\\AppData\\Local\\Temp\\opencode\\golden_source\\coco_000000495054.jpg",
+  "width": 640,
+  "height": 433,
+  "detections": [
+    {
+      "class_id": 1,
+      "source_class_id": 1,
+      "class_name": "truck",
+      "confidence": 0.8199225068092346,
+      "bbox_xyxy": [
+        398.1153564453125,
+        267.9806213378906,
+        500.51214599609375,
+        304.3919677734375
+      ]
+    },
+    {
+      "class_id": 1,
+      "source_class_id": 1,
+      "class_name": "truck",
+      "confidence": 0.7158746123313904,
+      "bbox_xyxy": [
+        81.86905670166016,
+        264.7779541015625,
+        138.9418487548828,
+        289.9320373535156
+      ]
+    },
+    {
+      "class_id": 1,
+      "source_class_id": 1,
+      "class_name": "truck",
+      "confidence": 0.6481691002845764,
+      "bbox_xyxy": [
+        1.2895393371582031,
+        262.873291015625,
+        63.7264404296875,
+        287.423583984375
+      ]
+    },
+    {
+      "class_id": 1,
+      "source_class_id": 1,
+      "class_name": "truck",
+      "confidence": 0.5790954828262329,
+      "bbox_xyxy": [
+        10.726909637451172,
+        243.36123657226562,
+        57.65526580810547,
+        265.82330322265625
+      ]
+    },
+    {
+      "class_id": 1,
+      "source_class_id": 1,
+      "class_name": "truck",
+      "confidence": 0.4508379399776459,
+      "bbox_xyxy": [
+        0.9716854095458984,
+        244.0487060546875,
+        61.52731704711914,
+        282.0802307128906
+      ]
+    },
+    {
+      "class_id": 1,
+      "source_class_id": 1,
+      "class_name": "truck",
+      "confidence": 0.3434731364250183,
+      "bbox_xyxy": [
+        80.84717559814453,
+        265.3572998046875,
+        111.35963439941406,
+        286.9266052246094
+      ]
+    },
+    {
+      "class_id": 1,
+      "source_class_id": 1,
+      "class_name": "truck",
+      "confidence": 0.3389221429824829,
+      "bbox_xyxy": [
+        301.3581848144531,
+        248.08267211914062,
+        359.5297546386719,
+        281.94903564453125
+      ]
+    }
+  ]
+}

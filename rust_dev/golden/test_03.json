@@ -1,0 +1,202 @@
+{
+  "schema_version": "1.0",
+  "model": "ml\\models\\best_nms.onnx",
+  "output_kind": "nms",
+  "class_space": "project4",
+  "class_map": {
+    "0": {
+      "project_id": 0,
+      "name": "car"
+    },
+    "1": {
+      "project_id": 1,
+      "name": "truck"
+    },
+    "2": {
+      "project_id": 2,
+      "name": "bus"
+    },
+    "3": {
+      "project_id": 3,
+      "name": "motorcycle"
+    }
+  },
+  "input_size": [
+    640,
+    640
+  ],
+  "image": "test_03.jpg",
+  "source_image": "data\\test_frames\\test_03.jpg",
+  "width": 600,
+  "height": 438,
+  "detections": [
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.9015928506851196,
+      "bbox_xyxy": [
+        327.53082275390625,
+        256.98748779296875,
+        377.742919921875,
+        314.6812438964844
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8920239210128784,
+      "bbox_xyxy": [
+        192.51136779785156,
+        243.744384765625,
+        270.8022766113281,
+        317.2918395996094
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8876854181289673,
+      "bbox_xyxy": [
+        146.244384765625,
+        317.3907775878906,
+        244.5313262939453,
+        436.7651672363281
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8800143599510193,
+      "bbox_xyxy": [
+        394.4620666503906,
+        255.98623657226562,
+        445.2773132324219,
+        313.16845703125
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8746453523635864,
+      "bbox_xyxy": [
+        108.21090698242188,
+        251.76239013671875,
+        204.5309295654297,
+        322.5655517578125
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8538501858711243,
+      "bbox_xyxy": [
+        38.830284118652344,
+        245.536865234375,
+        161.10165405273438,
+        320.6879577636719
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8372418880462646,
+      "bbox_xyxy": [
+        453.5487976074219,
+        260.4112854003906,
+        501.9176330566406,
+        315.4825134277344
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8179880380630493,
+      "bbox_xyxy": [
+        510.273193359375,
+        243.58518981933594,
+        598.8750610351562,
+        315.411865234375
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.7679703235626221,
+      "bbox_xyxy": [
+        416.04205322265625,
+        314.92291259765625,
+        583.6112670898438,
+        427.46771240234375
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.7078936100006104,
+      "bbox_xyxy": [
+        0.7235168814659119,
+        261.1180114746094,
+        89.06927490234375,
+        318.25323486328125
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.6226995587348938,
+      "bbox_xyxy": [
+        560.5658569335938,
+        251.7215118408203,
+        600.0,
+        312.0148620605469
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.5934305191040039,
+      "bbox_xyxy": [
+        496.88818359375,
+        312.90814208984375,
+        599.9657592773438,
+        398.6700134277344
+      ]
+    },
+    {
+      "class_id": 2,
+      "source_class_id": 2,
+      "class_name": "bus",
+      "confidence": 0.39420780539512634,
+      "bbox_xyxy": [
+        6.755847454071045,
+        247.73255920410156,
+        161.37149047851562,
+        322.0242004394531
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.2734220623970032,
+      "bbox_xyxy": [
+        568.097412109375,
+        207.7676544189453,
+        600.0,
+        227.2514190673828
+      ]
+    }
+  ]
+}

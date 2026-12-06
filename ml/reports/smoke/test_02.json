@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.0",
+  "model": "ml\\models\\yolo11n_nms.onnx",
+  "output_kind": "nms",
+  "class_space": "coco80",
+  "class_map": {
+    "2": {
+      "project_id": 0,
+      "name": "car"
+    },
+    "3": {
+      "project_id": 3,
+      "name": "motorcycle"
+    },
+    "5": {
+      "project_id": 2,
+      "name": "bus"
+    },
+    "7": {
+      "project_id": 1,
+      "name": "truck"
+    }
+  },
+  "input_size": [
+    640,
+    640
+  ],
+  "image": "test_02.jpg",
+  "source_image": "data\\test_frames\\test_02.jpg",
+  "width": 600,
+  "height": 400,
+  "detections": [
+    {
+      "class_id": 0,
+      "source_class_id": 2,
+      "class_name": "car",
+      "confidence": 0.926874041557312,
+      "bbox_xyxy": [
+        19.275468826293945,
+        278.5316162109375,
+        175.4811553955078,
+        371.73663330078125
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 2,
+      "class_name": "car",
+      "confidence": 0.8849225640296936,
+      "bbox_xyxy": [
+        408.6697692871094,
+        269.92425537109375,
+        533.0065307617188,
+        317.26275634765625
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 2,
+      "class_name": "car",
+      "confidence": 0.8656398057937622,
+      "bbox_xyxy": [
+        208.71971130371094,
+        265.500244140625,
+        360.9521789550781,
+        342.37982177734375
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 2,
+      "class_name": "car",
+      "confidence": 0.8570272326469421,
+      "bbox_xyxy": [
+        327.7729797363281,
+        275.2283935546875,
+        434.8370666503906,
+        329.66497802734375
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 2,
+      "class_name": "car",
+      "confidence": 0.8018981218338013,
+      "bbox_xyxy": [
+        503.07269287109375,
+        269.8031921386719,
+        600.0,
+        305.6312255859375
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 2,
+      "class_name": "car",
+      "confidence": 0.5367933511734009,
+      "bbox_xyxy": [
+        0.0,
+        279.19061279296875,
+        29.471343994140625,
+        317.147705078125
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 2,
+      "class_name": "car",
+      "confidence": 0.3713701665401459,
+      "bbox_xyxy": [
+        161.14295959472656,
+        278.00628662109375,
+        197.42359924316406,
+        303.5059814453125
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 2,
+      "class_name": "car",
+      "confidence": 0.35337960720062256,
+      "bbox_xyxy": [
+        132.5162811279297,
+        276.47174072265625,
+        185.8262176513672,
+        306.44134521484375
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 2,
+      "class_name": "car",
+      "confidence": 0.25971853733062744,
+      "bbox_xyxy": [
+        554.8811645507812,
+        273.5093078613281,
+        599.680419921875,
+        302.7542419433594
+      ]
+    }
+  ]
+}

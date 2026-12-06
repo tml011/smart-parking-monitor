@@ -1,0 +1,174 @@
+{
+  "model_name": "yolo11s_parking_final_s_640",
+  "version": "final_s_640",
+  "class_space": "project4",
+  "classes": [
+    "car",
+    "truck",
+    "bus",
+    "motorcycle"
+  ],
+  "class_map": {
+    "0": {
+      "project_id": 0,
+      "name": "car"
+    },
+    "1": {
+      "project_id": 1,
+      "name": "truck"
+    },
+    "2": {
+      "project_id": 2,
+      "name": "bus"
+    },
+    "3": {
+      "project_id": 3,
+      "name": "motorcycle"
+    }
+  },
+  "ignore_unmapped_classes": true,
+  "coco_keep": null,
+  "input_size": [
+    640,
+    640
+  ],
+  "preprocess": {
+    "letterbox": "square, pad 114, centered, INTER_LINEAR",
+    "color": "BGR -> RGB",
+    "normalize": "float32 / 255.0",
+    "layout": "NCHW"
+  },
+  "output_coordinates": {
+    "raw": "letterbox_640_xywh",
+    "nms": "letterbox_640_xyxy",
+    "note": "consumer must remove padding and divide by scale"
+  },
+  "nms_export": {
+    "conf_baked": 0.1,
+    "iou_baked": 0.45,
+    "note": "conf can be raised by consumer, but not lowered without re-export; iou cannot be changed without re-export"
+  },
+  "files": {
+    "raw": {
+      "file": "best_raw.onnx",
+      "sha256": "c6649bed425ecd310e411a0d52b2ec3d1c3cf2c17e33fb27e3cbfc02358f8eea",
+      "input": {
+        "name": "images",
+        "shape": [
+          1,
+          3,
+          640,
+          640
+        ],
+        "type": "tensor(float)"
+      },
+      "output": {
+        "name": "output0",
+        "shape": [
+          1,
+          8,
+          8400
+        ],
+        "type": "tensor(float)"
+      }
+    },
+    "nms": {
+      "file": "best_nms.onnx",
+      "sha256": "48a263b45ef68bc5867ea8e765714b11653b432c77edc6466e29f5ee83f7a59a",
+      "input": {
+        "name": "images",
+        "shape": [
+          1,
+          3,
+          640,
+          640
+        ],
+        "type": "tensor(float)"
+      },
+      "output": {
+        "name": "output0",
+        "shape": [
+          1,
+          300,
+          6
+        ],
+        "type": "tensor(float)"
+      }
+    }
+  },
+  "export": {
+    "ultralytics": "8.4.227",
+    "torch": "2.11.0+cu128",
+    "opset": 17,
+    "imgsz": 640,
+    "dynamic": false,
+    "created_at": "2026-12-06T02:01:16.500994+00:00"
+  },
+  "metrics": {
+    "overall": {
+      "metrics/precision(B)": 0.7473000963307227,
+      "metrics/recall(B)": 0.6371262421990671,
+      "metrics/mAP50(B)": 0.6881179981211848,
+      "metrics/mAP50-95(B)": 0.45971629244162393,
+      "fitness": 0.45971629244162393
+    },
+    "per_class": [
+      {
+        "Class": "car",
+        "Images": 447,
+        "Instances": 2640,
+        "Box-P": 0.83807,
+        "Box-R": 0.78809,
+        "Box-F1": 0.81231,
+        "mAP50": 0.86024,
+        "mAP75": 0.74705,
+        "mAP50-95": 0.61592
+      },
+      {
+        "Class": "truck",
+        "Images": 38,
+        "Instances": 66,
+        "Box-P": 0.50593,
+        "Box-R": 0.34848,
+        "Box-F1": 0.4127,
+        "mAP50": 0.35601,
+        "mAP75": 0.22916,
+        "mAP50-95": 0.21297
+      },
+      {
+        "Class": "bus",
+        "Images": 206,
+        "Instances": 276,
+        "Box-P": 0.84309,
+        "Box-R": 0.84783,
+        "Box-F1": 0.84545,
+        "mAP50": 0.87593,
+        "mAP75": 0.79682,
+        "mAP50-95": 0.67153
+      },
+      {
+        "Class": "motorcycle",
+        "Images": 16,
+        "Instances": 39,
+        "Box-P": 0.80211,
+        "Box-R": 0.5641,
+        "Box-F1": 0.66237,
+        "mAP50": 0.66029,
+        "mAP75": 0.37624,
+        "mAP50-95": 0.33844
+      }
+    ],
+    "speed_ms": {
+      "preprocess": 0.6360781638008751,
+      "inference": 3.7531304087641897,
+      "loss": 0.0003214276927922453,
+      "postprocess": 0.8030473463693443
+    },
+    "eval": {
+      "split": "test",
+      "images": 490,
+      "instances": 3021,
+      "imgsz": 640
+    }
+  }
+}

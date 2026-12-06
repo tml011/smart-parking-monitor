@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "model": "rust_dev\\best_nms.onnx",
+  "output_kind": "nms",
+  "class_space": "project4",
+  "class_map": {
+    "0": {
+      "project_id": 0,
+      "name": "car"
+    },
+    "1": {
+      "project_id": 1,
+      "name": "truck"
+    },
+    "2": {
+      "project_id": 2,
+      "name": "bus"
+    },
+    "3": {
+      "project_id": 3,
+      "name": "motorcycle"
+    }
+  },
+  "input_size": [
+    640,
+    640
+  ],
+  "image": "coco_000000266400.jpg",
+  "source_image": "C:\\Users\\s119h\\AppData\\Local\\Temp\\opencode\\golden_source\\coco_000000266400.jpg",
+  "width": 640,
+  "height": 396,
+  "detections": [
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.7435280680656433,
+      "bbox_xyxy": [
+        129.13735961914062,
+        0.8177642822265625,
+        243.95578002929688,
+        68.41203308105469
+      ]
+    },
+    {
+      "class_id": 3,
+      "source_class_id": 3,
+      "class_name": "motorcycle",
+      "confidence": 0.7221048474311829,
+      "bbox_xyxy": [
+        100.84161376953125,
+        21.401962280273438,
+        603.6743774414062,
+        386.77410888671875
+      ]
+    }
+  ]
+}

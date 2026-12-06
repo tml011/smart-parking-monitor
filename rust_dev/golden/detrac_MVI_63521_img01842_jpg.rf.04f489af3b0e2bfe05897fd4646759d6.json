@@ -1,0 +1,154 @@
+{
+  "schema_version": "1.0",
+  "model": "rust_dev\\best_nms.onnx",
+  "output_kind": "nms",
+  "class_space": "project4",
+  "class_map": {
+    "0": {
+      "project_id": 0,
+      "name": "car"
+    },
+    "1": {
+      "project_id": 1,
+      "name": "truck"
+    },
+    "2": {
+      "project_id": 2,
+      "name": "bus"
+    },
+    "3": {
+      "project_id": 3,
+      "name": "motorcycle"
+    }
+  },
+  "input_size": [
+    640,
+    640
+  ],
+  "image": "detrac_MVI_63521_img01842_jpg.rf.04f489af3b0e2bfe05897fd4646759d6.jpg",
+  "source_image": "C:\\Users\\s119h\\AppData\\Local\\Temp\\opencode\\golden_source\\detrac_MVI_63521_img01842_jpg.rf.04f489af3b0e2bfe05897fd4646759d6.jpg",
+  "width": 640,
+  "height": 640,
+  "detections": [
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.9102301001548767,
+      "bbox_xyxy": [
+        238.06582641601562,
+        21.71067237854004,
+        275.06842041015625,
+        80.3731689453125
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8849223852157593,
+      "bbox_xyxy": [
+        435.6982421875,
+        21.657855987548828,
+        475.97845458984375,
+        75.2298355102539
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8740212321281433,
+      "bbox_xyxy": [
+        268.8360900878906,
+        121.86917114257812,
+        325.52020263671875,
+        231.6977996826172
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8727549314498901,
+      "bbox_xyxy": [
+        496.0298156738281,
+        186.77769470214844,
+        584.0034790039062,
+        301.30596923828125
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8700748682022095,
+      "bbox_xyxy": [
+        296.25323486328125,
+        30.339252471923828,
+        337.1410217285156,
+        94.69883728027344
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8095412254333496,
+      "bbox_xyxy": [
+        272.68353271484375,
+        0.0,
+        300.5980224609375,
+        15.356175422668457
+      ]
+    },
+    {
+      "class_id": 2,
+      "source_class_id": 2,
+      "class_name": "bus",
+      "confidence": 0.7985963225364685,
+      "bbox_xyxy": [
+        466.083251953125,
+        0.0,
+        536.7030029296875,
+        32.34373474121094
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.5940778255462646,
+      "bbox_xyxy": [
+        0.002395153045654297,
+        526.17236328125,
+        52.5018424987793,
+        639.2286987304688
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.5368165969848633,
+      "bbox_xyxy": [
+        381.40972900390625,
+        0.3842153549194336,
+        409.5906982421875,
+        12.890252113342285
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.374300092458725,
+      "bbox_xyxy": [
+        417.92529296875,
+        0.016797542572021484,
+        444.8559875488281,
+        5.990737438201904
+      ]
+    }
+  ]
+}

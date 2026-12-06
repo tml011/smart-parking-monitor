@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0",
+  "model": "rust_dev\\best_nms.onnx",
+  "output_kind": "nms",
+  "class_space": "project4",
+  "class_map": {
+    "0": {
+      "project_id": 0,
+      "name": "car"
+    },
+    "1": {
+      "project_id": 1,
+      "name": "truck"
+    },
+    "2": {
+      "project_id": 2,
+      "name": "bus"
+    },
+    "3": {
+      "project_id": 3,
+      "name": "motorcycle"
+    }
+  },
+  "input_size": [
+    640,
+    640
+  ],
+  "image": "detrac_MVI_40162_img00164_jpg.rf.0ec92529a7bad00ca3e5f1199263ce27.jpg",
+  "source_image": "C:\\Users\\s119h\\AppData\\Local\\Temp\\opencode\\golden_source\\detrac_MVI_40162_img00164_jpg.rf.0ec92529a7bad00ca3e5f1199263ce27.jpg",
+  "width": 640,
+  "height": 640,
+  "detections": [
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.9164754152297974,
+      "bbox_xyxy": [
+        177.79676818847656,
+        310.09600830078125,
+        264.87384033203125,
+        443.1200256347656
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.9045193195343018,
+      "bbox_xyxy": [
+        91.61421966552734,
+        185.3529052734375,
+        133.92694091796875,
+        251.4661102294922
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8664523363113403,
+      "bbox_xyxy": [
+        53.401329040527344,
+        142.94662475585938,
+        84.14630889892578,
+        184.57101440429688
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.8616656064987183,
+      "bbox_xyxy": [
+        202.2962646484375,
+        149.29408264160156,
+        250.93408203125,
+        195.17843627929688
+      ]
+    },
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.5933840274810791,
+      "bbox_xyxy": [
+        5.8530073165893555,
+        151.57183837890625,
+        37.51645278930664,
+        191.4984130859375
+      ]
+    }
+  ]
+}
