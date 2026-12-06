@@ -1,0 +1,22 @@
+{
+  "event_id": "cam-01:F-001:42:20261206T120000Z",
+  "camera_id": "cam-01",
+  "zone_id": "F-001",
+  "type": "no_stop",
+  "track_id": 42,
+  "class_name": "car",
+  "started_at": "2026-12-06T11:58:00Z",
+  "detected_at": "2026-12-06T12:00:00Z",
+  "ended_at": null,
+  "duration_sec": 120,
+  "confidence": 0.91,
+  "bbox": [
+    470,
+    250,
+    650,
+    450
+  ],
+  "full_frame_path": null,
+  "crop_path": null,
+  "status": "new"
+}
