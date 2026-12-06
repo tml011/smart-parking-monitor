@@ -16,4 +16,9 @@ data/
 backend/storage/
 .pytest_cache/
 node_modules/
+
+target/
+*.dll
+
 *.mp4
+origin/main
