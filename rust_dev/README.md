@@ -1,5 +1,7 @@
 # Smart Parking Monitor — ML handoff для Rust
 
+Модели также приложены к релизу: https://github.com/tml011/smart-parking-monitor/releases/tag/v1.0.0
+
 ## Что внутри
 
 | Файл | Назначение |

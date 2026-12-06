@@ -74,7 +74,7 @@ python ml\scripts\reference_infer.py --model ml\models\best_nms.onnx --source da
 - `golden/` — 23 пары изображение + JSON;
 - `README.md` с контрактом интеграции.
 
-ONNX-файлы исключены из Git из-за размера и приложены к релизу `v1.0.0`.
+ONNX-файлы исключены из Git из-за размера и приложены к релизу [`v1.0.0`](https://github.com/tml011/smart-parking-monitor/releases/tag/v1.0.0).
 
 ## Документация
 
