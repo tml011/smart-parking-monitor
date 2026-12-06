@@ -1,0 +1,19 @@
+model:
+  # Для ЛР2 проще NMS-модель: выход [1, 300, 6] в координатах letterbox 640.
+  path: ../models/best_nms.onnx
+  # project4 для fine-tune, coco80 для zero-shot yolo11n.pt
+  class_space: project4
+  # Главный источник истины для маппинга классов — этот файл.
+  class_map_file: ../models/model_manifest_latest.json
+  input_size: [640, 640]
+  # Рабочий порог. Для NMS-модели conf запечён на 0.10, здесь можно только поднять.
+  conf_threshold: 0.25
+  # Для NMS-модели iou запечён на 0.45; для raw — применяется в Rust.
+  iou_threshold: 0.45
+  # Справочно; Rust читает class_map из manifest.
+  classes:
+    0: car
+    1: truck
+    2: bus
+    3: motorcycle
+

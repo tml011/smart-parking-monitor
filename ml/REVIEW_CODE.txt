@@ -1,0 +1,1487 @@
+SMART PARKING MONITOR - ML CODE REVIEW PACKET
+Generated from the working tree. Source of truth: the listed files.
+
+================================================================================
+FILE: ml\scripts\export_onnx.py
+================================================================================
+"""Экспорт YOLO в ONNX (raw + nms) и генерация model_manifest.json.
+
+Пример:
+    python ml/scripts/export_onnx.py ^
+      --weights ml/runs/v0.1_n_640/weights/best.pt ^
+      --out-dir ml/models ^
+      --imgsz 640 ^
+      --metrics ml/reports/v0.1_n_640/metrics.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+from datetime import datetime, timezone
+from pathlib import Path
+
+import onnxruntime as ort
+import torch
+import ultralytics
+from ultralytics import YOLO
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def session_io(path: Path) -> dict:
+    sess = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+    inp = sess.get_inputs()[0]
+    out = sess.get_outputs()[0]
+    return {
+        "input": {"name": inp.name, "shape": inp.shape, "type": inp.type},
+        "output": {"name": out.name, "shape": out.shape, "type": out.type},
+    }
+
+
+def export_one(
+    weights: str,
+    out_path: Path,
+    imgsz: int,
+    opset: int,
+    nms: bool,
+    nms_conf: float = 0.10,
+    nms_iou: float = 0.45,
+) -> None:
+    model = YOLO(weights)
+    kwargs = dict(
+        format="onnx",
+        imgsz=imgsz,
+        opset=opset,
+        dynamic=False,
+        nms=nms,
+        simplify=True,
+    )
+    # Для nms=True пороги запекаются в граф. Запекаем низкий conf,
+    # чтобы в Rust можно было поднять его фильтром, но не опустить.
+    if nms:
+        kwargs["conf"] = nms_conf
+        kwargs["iou"] = nms_iou
+    try:
+        exported = model.export(**kwargs)
+    except Exception as exc:
+        print(f"simplify=True не сработал ({exc}); повторяю с simplify=False")
+        kwargs["simplify"] = False
+        exported = model.export(**kwargs)
+    shutil.copy2(exported, out_path)
+    print(f"ONNX: {out_path}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--weights", required=True)
+    ap.add_argument("--out-dir", default="ml/models")
+    ap.add_argument("--imgsz", type=int, default=640)
+    ap.add_argument("--opset", type=int, default=17)
+    ap.add_argument("--nms-conf", type=float, default=0.10, help="conf, запекаемый в NMS-ONNX")
+    ap.add_argument("--nms-iou", type=float, default=0.45, help="iou, запекаемый в NMS-ONNX")
+    ap.add_argument("--metrics", default=None)
+    ap.add_argument("--manifest-name", default="model_manifest.json")
+    args = ap.parse_args()
+
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = Path(args.weights).stem
+
+    raw_path = out_dir / f"{stem}_raw.onnx"
+    nms_path = out_dir / f"{stem}_nms.onnx"
+    export_one(args.weights, raw_path, args.imgsz, args.opset, nms=False)
+    export_one(
+        args.weights,
+        nms_path,
+        args.imgsz,
+        args.opset,
+        nms=True,
+        nms_conf=args.nms_conf,
+        nms_iou=args.nms_iou,
+    )
+
+    model = YOLO(args.weights)
+    names = model.names
+    if isinstance(names, dict):
+        ordered_names = [names[i] for i in sorted(names)]
+    else:
+        ordered_names = list(names)
+    class_space = "project4" if len(ordered_names) == 4 else "coco80"
+
+    # Единый маппинг source class_id -> project class. Rust читает только его
+    # и не переписывает код при переходе coco80 -> project4.
+    if class_space == "project4":
+        class_map = {
+            str(i): {"project_id": i, "name": ordered_names[i]}
+            for i in range(len(ordered_names))
+        }
+    else:
+        class_map = {
+            "2": {"project_id": 0, "name": "car"},
+            "3": {"project_id": 3, "name": "motorcycle"},
+            "5": {"project_id": 2, "name": "bus"},
+            "7": {"project_id": 1, "name": "truck"},
+        }
+
+    metrics_payload = None
+    if args.metrics:
+        metrics_path = Path(args.metrics)
+        if metrics_path.exists():
+            metrics_payload = json.loads(metrics_path.read_text(encoding="utf-8"))
+
+    manifest = {
+        "model_name": f"yolo11n_parking_{stem}",
+        "version": stem,
+        "class_space": class_space,
+        "classes": ordered_names,
+        "class_map": class_map,
+        "ignore_unmapped_classes": True,
+        "coco_keep": {"2": "car", "3": "motorcycle", "5": "bus", "7": "truck"} if class_space == "coco80" else None,
+        "input_size": [args.imgsz, args.imgsz],
+        "preprocess": {
+            "letterbox": "square, pad 114, centered, INTER_LINEAR",
+            "color": "BGR -> RGB",
+            "normalize": "float32 / 255.0",
+            "layout": "NCHW",
+        },
+        "output_coordinates": {
+            "raw": f"letterbox_{args.imgsz}_xywh",
+            "nms": f"letterbox_{args.imgsz}_xyxy",
+            "note": "consumer must remove padding and divide by scale",
+        },
+        "nms_export": {
+            "conf_baked": args.nms_conf,
+            "iou_baked": args.nms_iou,
+            "note": "conf can be raised by consumer, but not lowered without re-export; iou cannot be changed without re-export",
+        },
+        "files": {
+            "raw": {"file": raw_path.name, "sha256": sha256(raw_path), **session_io(raw_path)},
+            "nms": {"file": nms_path.name, "sha256": sha256(nms_path), **session_io(nms_path)},
+        },
+        "export": {
+            "ultralytics": ultralytics.__version__,
+            "torch": torch.__version__,
+            "opset": args.opset,
+            "imgsz": args.imgsz,
+            "dynamic": False,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        },
+        "metrics": metrics_payload,
+    }
+
+    manifest_path = out_dir / args.manifest_name
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    # Удобный «последний» манифест для Rust.
+    (out_dir / "model_manifest_latest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    print(f"Manifest: {manifest_path}")
+    print(json.dumps({"class_space": class_space, "nms_output": manifest["files"]["nms"]["output"]}, indent=2))
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+FILE: ml\scripts\reference_infer.py
+================================================================================
+"""Reference-инференс ONNX: препроцессинг, postprocess, golden JSON.
+
+Пример:
+    python ml/scripts/reference_infer.py ^
+      --model ml/models/best_nms.onnx ^
+      --source data/images/test ^
+      --golden-dir ml/golden ^
+      --out ml/reports/onnx_predictions ^
+      --conf 0.25 --iou 0.45 --imgsz 640 --save-preview
+
+Для zero-shot COCO-модели добавить --class-space coco80.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from pathlib import Path
+
+import cv2
+import numpy as np
+import onnxruntime as ort
+
+IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+PROJECT_NAMES = {0: "car", 1: "truck", 2: "bus", 3: "motorcycle"}
+# COCO -> project
+COCO_TO_PROJECT = {2: 0, 3: 3, 5: 2, 7: 1}
+
+
+def letterbox(img: np.ndarray, new_shape: int = 640, color: tuple[int, int, int] = (114, 114, 114)):
+    h, w = img.shape[:2]
+    scale = min(new_shape / w, new_shape / h)
+    nw, nh = int(round(w * scale)), int(round(h * scale))
+    resized = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_LINEAR)
+
+    dw, dh = new_shape - nw, new_shape - nh
+    # Как в Ultralytics LetterBox: left = round(dw/2 - 0.1), right = round(dw/2 + 0.1).
+    # Rust должен считать так же; (dw // 2) может дать сдвиг на 1 px.
+    left = int(round(dw / 2 - 0.1))
+    right = int(round(dw / 2 + 0.1))
+    top = int(round(dh / 2 - 0.1))
+    bottom = int(round(dh / 2 + 0.1))
+    padded = cv2.copyMakeBorder(resized, top, bottom, left, right, cv2.BORDER_CONSTANT, value=color)
+    return padded, scale, left, top
+
+
+def preprocess(img: np.ndarray, imgsz: int) -> tuple[np.ndarray, float, int, int]:
+    padded, scale, left, top = letterbox(img, imgsz)
+    rgb = cv2.cvtColor(padded, cv2.COLOR_BGR2RGB)
+    x = rgb.astype(np.float32) / 255.0
+    x = np.transpose(x, (2, 0, 1))[None]
+    return np.ascontiguousarray(x), scale, left, top
+
+
+def nms(boxes: np.ndarray, scores: np.ndarray, iou_thr: float) -> np.ndarray:
+    if len(boxes) == 0:
+        return np.array([], dtype=int)
+    x1, y1, x2, y2 = boxes[:, 0], boxes[:, 1], boxes[:, 2], boxes[:, 3]
+    areas = np.maximum(0.0, x2 - x1) * np.maximum(0.0, y2 - y1)
+    order = scores.argsort()[::-1]
+    keep: list[int] = []
+    while order.size > 0:
+        i = int(order[0])
+        keep.append(i)
+        if order.size == 1:
+            break
+        rest = order[1:]
+        xx1 = np.maximum(x1[i], x1[rest])
+        yy1 = np.maximum(y1[i], y1[rest])
+        xx2 = np.minimum(x2[i], x2[rest])
+        yy2 = np.minimum(y2[i], y2[rest])
+        inter = np.maximum(0.0, xx2 - xx1) * np.maximum(0.0, yy2 - yy1)
+        iou = inter / (areas[i] + areas[rest] - inter + 1e-9)
+        order = rest[iou <= iou_thr]
+    return np.array(keep, dtype=int)
+
+
+def scale_boxes(boxes: np.ndarray, scale: float, left: int, top: int, w: int, h: int) -> np.ndarray:
+    boxes = boxes.astype(np.float32).copy()
+    boxes[:, [0, 2]] = (boxes[:, [0, 2]] - left) / scale
+    boxes[:, [1, 3]] = (boxes[:, [1, 3]] - top) / scale
+    boxes[:, [0, 2]] = np.clip(boxes[:, [0, 2]], 0, w)
+    boxes[:, [1, 3]] = np.clip(boxes[:, [1, 3]], 0, h)
+    return boxes
+
+
+def map_class(
+    source_cls: int,
+    class_space: str,
+    class_map: dict[str, dict] | None = None,
+) -> tuple[int, str] | None:
+    if class_map is not None:
+        entry = class_map.get(str(source_cls))
+        if entry is None:
+            return None
+        return int(entry["project_id"]), str(entry["name"])
+    if class_space == "project4":
+        name = PROJECT_NAMES.get(source_cls)
+        if name is None:
+            return None
+        return source_cls, name
+    if class_space == "coco80":
+        pid = COCO_TO_PROJECT.get(source_cls)
+        if pid is None:
+            return None
+        return pid, PROJECT_NAMES[pid]
+    raise ValueError(f"unknown class_space: {class_space}")
+
+
+def parse_raw(
+    y: np.ndarray,
+    scale: float,
+    left: int,
+    top: int,
+    w: int,
+    h: int,
+    conf: float,
+    iou: float,
+    class_space: str,
+    class_map: dict[str, dict] | None = None,
+):
+    # y: [1, 4+nc, N] или [1, N, 4+nc]
+    if y.ndim != 3:
+        raise ValueError(f"raw output must be 3D, got {y.shape}")
+    nc_guess = 4 if class_space == "project4" else 80
+    if y.shape[1] == 4 + nc_guess:
+        pred = y[0].T
+    elif y.shape[2] == 4 + nc_guess:
+        pred = y[0]
+    else:
+        # fallback: меньшее измерение считаем числом признаков
+        if y.shape[1] < y.shape[2]:
+            pred = y[0].T
+        else:
+            pred = y[0]
+
+    boxes_xywh = pred[:, :4]
+    scores_all = pred[:, 4:]
+    src_cls = scores_all.argmax(axis=1)
+    scores = scores_all.max(axis=1)
+    mask = scores >= conf
+    boxes_xywh = boxes_xywh[mask]
+    scores = scores[mask]
+    src_cls = src_cls[mask]
+
+    # xywh -> xyxy
+    boxes = np.empty_like(boxes_xywh)
+    boxes[:, 0] = boxes_xywh[:, 0] - boxes_xywh[:, 2] / 2
+    boxes[:, 1] = boxes_xywh[:, 1] - boxes_xywh[:, 3] / 2
+    boxes[:, 2] = boxes_xywh[:, 0] + boxes_xywh[:, 2] / 2
+    boxes[:, 3] = boxes_xywh[:, 1] + boxes_xywh[:, 3] / 2
+
+    # class-aware NMS
+    keep: list[int] = []
+    for c in np.unique(src_cls):
+        idx = np.where(src_cls == c)[0]
+        k = nms(boxes[idx], scores[idx], iou)
+        keep.extend(idx[k].tolist())
+    keep_arr = np.array(sorted(keep), dtype=int)
+    if len(keep_arr) == 0:
+        return []
+
+    boxes = boxes[keep_arr]
+    scores = scores[keep_arr]
+    src_cls = src_cls[keep_arr]
+    boxes = scale_boxes(boxes, scale, left, top, w, h)
+
+    dets = []
+    for box, score, sc in zip(boxes, scores, src_cls):
+        mapped = map_class(int(sc), class_space, class_map)
+        if mapped is None:
+            continue
+        pid, name = mapped
+        dets.append(
+            {
+                "class_id": int(pid),
+                "source_class_id": int(sc),
+                "class_name": name,
+                "confidence": float(score),
+                "bbox_xyxy": [float(v) for v in box],
+            }
+        )
+    dets.sort(key=lambda d: d["confidence"], reverse=True)
+    return dets
+
+
+def parse_nms(
+    y: np.ndarray,
+    scale: float,
+    left: int,
+    top: int,
+    w: int,
+    h: int,
+    conf: float,
+    class_space: str,
+    class_map: dict[str, dict] | None = None,
+):
+    if y.ndim != 3:
+        raise ValueError(f"nms output must be 3D, got {y.shape}")
+    if y.shape[-1] == 6:
+        rows = y[0]
+    elif y.shape[1] == 6:
+        rows = y[0].T
+    else:
+        raise ValueError(f"nms output must have 6 values per row, got {y.shape}")
+
+    dets = []
+    for row in rows:
+        if len(row) < 6:
+            continue
+        x1, y1, x2, y2, score, sc = row[:6]
+        if float(score) < conf:
+            continue
+        mapped = map_class(int(round(float(sc))), class_space, class_map)
+        if mapped is None:
+            continue
+        pid, name = mapped
+        dets.append(
+            {
+                "class_id": int(pid),
+                "source_class_id": int(round(float(sc))),
+                "class_name": name,
+                "confidence": float(score),
+                "bbox_xyxy": [float(x1), float(y1), float(x2), float(y2)],
+            }
+        )
+    if not dets:
+        return []
+    boxes = np.array([d["bbox_xyxy"] for d in dets], dtype=np.float32)
+    boxes = scale_boxes(boxes, scale, left, top, w, h)
+    for d, b in zip(dets, boxes):
+        d["bbox_xyxy"] = [float(v) for v in b]
+    dets.sort(key=lambda d: d["confidence"], reverse=True)
+    return dets
+
+
+def draw(img: np.ndarray, dets: list[dict]) -> np.ndarray:
+    out = img.copy()
+    for d in dets:
+        x1, y1, x2, y2 = [int(round(v)) for v in d["bbox_xyxy"]]
+        cv2.rectangle(out, (x1, y1), (x2, y2), (0, 255, 0), 2)
+        label = f'{d["class_name"]} {d["confidence"]:.2f}'
+        cv2.putText(out, label, (x1, max(15, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1, cv2.LINE_AA)
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--source", required=True)
+    ap.add_argument("--out", default=None, help="папка для JSON или один .json")
+    ap.add_argument("--golden-dir", default=None)
+    ap.add_argument("--preview-dir", default=None)
+    ap.add_argument("--conf", type=float, default=0.25)
+    ap.add_argument("--iou", type=float, default=0.45)
+    ap.add_argument("--imgsz", type=int, default=640)
+    ap.add_argument("--class-space", choices=["auto", "project4", "coco80"], default="project4")
+    ap.add_argument("--manifest", default=None, help="model_manifest.json: взять class_space и class_map оттуда")
+    ap.add_argument("--provider", choices=["cpu", "cuda"], default="cpu")
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--save-preview", action="store_true")
+    args = ap.parse_args()
+
+    model_path = Path(args.model)
+    session = ort.InferenceSession(
+        str(model_path),
+        providers=["CUDAExecutionProvider", "CPUExecutionProvider"]
+        if args.provider == "cuda"
+        else ["CPUExecutionProvider"],
+    )
+    inp = session.get_inputs()[0]
+    out = session.get_outputs()[0]
+
+    model_imgsz = args.imgsz
+    if len(inp.shape) == 4 and all(isinstance(v, int) for v in inp.shape[2:]):
+        if inp.shape[2] != inp.shape[3]:
+            print(f"WARNING: модель ждёт не квадратный вход {inp.shape[2:]}", flush=True)
+        if inp.shape[2] != model_imgsz:
+            print(
+                f"WARNING: модель ждёт {inp.shape[2]}px, а --imgsz={model_imgsz}; "
+                f"использую {inp.shape[2]}px из ONNX.",
+                flush=True,
+            )
+            model_imgsz = int(inp.shape[2])
+
+    source = Path(args.source)
+    images = sorted(p for p in source.rglob("*") if p.suffix.lower() in IMG_EXTS) if source.is_dir() else [source]
+    if args.limit:
+        images = images[: args.limit]
+    if not images:
+        raise SystemExit(f"Нет изображений: {source}")
+
+    class_space = args.class_space
+    class_map = None
+    if args.manifest:
+        manifest_data = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+        class_map = manifest_data.get("class_map")
+        manifest_class_space = manifest_data.get("class_space")
+        if manifest_class_space:
+            if class_space not in ("auto", manifest_class_space):
+                print(
+                    f"WARNING: --class-space={class_space}, но в manifest {manifest_class_space}; "
+                    "использую manifest."
+                )
+            class_space = manifest_class_space
+        print(f"Manifest: class_space={class_space}, class_map entries={len(class_map or {})}")
+
+    if class_space == "auto":
+        shape = out.shape
+        features = shape[1] if len(shape) == 3 and shape[1] < shape[2] else shape[2] if len(shape) == 3 else None
+        if features == 4 + 80:
+            class_space = "coco80"
+        elif features == 4 + 4:
+            class_space = "project4"
+        else:
+            class_space = "project4"
+            print(f"Не смог определить class_space по shape {shape}, использую project4")
+
+    out_dir = None
+    out_file = None
+    if args.out:
+        out_path = Path(args.out)
+        if out_path.suffix.lower() == ".json":
+            out_file = out_path
+            if len(images) > 1:
+                raise SystemExit("--out с одним .json можно использовать только для одного изображения")
+        else:
+            out_dir = out_path
+            out_dir.mkdir(parents=True, exist_ok=True)
+
+    golden_dir = Path(args.golden_dir) if args.golden_dir else None
+    if golden_dir:
+        golden_dir.mkdir(parents=True, exist_ok=True)
+
+    preview_dir = Path(args.preview_dir) if args.preview_dir else None
+    if args.save_preview and preview_dir is None:
+        preview_dir = (out_dir or model_path.parent) / "preview"
+    if preview_dir:
+        preview_dir.mkdir(parents=True, exist_ok=True)
+
+    for image_path in images:
+        img = cv2.imread(str(image_path))
+        if img is None:
+            print(f"Не читается: {image_path}")
+            continue
+        if source.is_dir():
+            try:
+                rel = image_path.resolve().relative_to(source.resolve())
+            except ValueError:
+                rel = Path(image_path.name)
+        else:
+            rel = Path(image_path.name)
+
+        h, w = img.shape[:2]
+        x, scale, left, top = preprocess(img, model_imgsz)
+        y = session.run([out.name], {inp.name: x})[0]
+
+        if y.ndim == 3 and (y.shape[-1] == 6 or y.shape[1] == 6):
+            dets = parse_nms(y, scale, left, top, w, h, args.conf, class_space, class_map)
+            kind = "nms"
+        else:
+            dets = parse_raw(y, scale, left, top, w, h, args.conf, args.iou, class_space, class_map)
+            kind = "raw"
+
+        payload = {
+            "schema_version": "1.0",
+            "model": str(model_path),
+            "output_kind": kind,
+            "class_space": class_space,
+            "class_map": class_map,
+            "input_size": [model_imgsz, model_imgsz],
+            # image относителен source/golden; source_image — исходный путь для трассировки.
+            "image": rel.as_posix(),
+            "source_image": str(image_path),
+            "width": w,
+            "height": h,
+            "detections": dets,
+        }
+        text = json.dumps(payload, indent=2, ensure_ascii=False)
+
+        if out_dir:
+            out_json = out_dir / rel.with_suffix(".json")
+            out_json.parent.mkdir(parents=True, exist_ok=True)
+            out_json.write_text(text, encoding="utf-8")
+        if out_file:
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            out_file.write_text(text, encoding="utf-8")
+        if golden_dir:
+            golden_img = golden_dir / rel
+            golden_img.parent.mkdir(parents=True, exist_ok=True)
+            if image_path.resolve() != golden_img.resolve():
+                shutil.copy2(image_path, golden_img)
+            golden_json = golden_dir / rel.with_suffix(".json")
+            golden_json.parent.mkdir(parents=True, exist_ok=True)
+            golden_json.write_text(text, encoding="utf-8")
+        if preview_dir:
+            preview_path = preview_dir / rel.with_suffix(".jpg")
+            preview_path.parent.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(preview_path), draw(img, dets))
+
+        print(f"{rel.as_posix()}: {len(dets)} detections ({kind}, {class_space})")
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+FILE: ml\scripts\evaluate_zero_shot.py
+================================================================================
+"""Честный baseline zero-shot COCO-модели на нашем test.
+
+Стоковая yolo11n.pt имеет COCO80 (car=2, motorcycle=3, bus=5, truck=7),
+а наш test размечен project4 (0..3). Поэтому скрипт делает временную копию
+test с ремапнутыми label-файлами и запускает yolo val с classes=[2,3,5,7].
+
+Пример:
+    python ml/scripts/evaluate_zero_shot.py ^
+      --weights yolo11n.pt ^
+      --data ml/configs/dataset.yaml ^
+      --split test ^
+      --out ml/reports/baseline_zero_shot
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import shutil
+import tempfile
+from pathlib import Path
+
+import yaml
+from ultralytics import YOLO
+
+IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+PROJECT_TO_COCO = {0: 2, 1: 7, 2: 5, 3: 3}  # car, truck, bus, motorcycle
+
+COCO_NAMES = [
+    "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck",
+    "boat", "traffic light", "fire hydrant", "stop sign", "parking meter", "bench",
+    "bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra",
+    "giraffe", "backpack", "umbrella", "handbag", "tie", "suitcase", "frisbee",
+    "skis", "snowboard", "sports ball", "kite", "baseball bat", "baseball glove",
+    "skateboard", "surfboard", "tennis racket", "bottle", "wine glass", "cup",
+    "fork", "knife", "spoon", "bowl", "banana", "apple", "sandwich", "orange",
+    "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair", "couch",
+    "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse",
+    "remote", "keyboard", "cell phone", "microwave", "oven", "toaster", "sink",
+    "refrigerator", "book", "clock", "vase", "scissors", "teddy bear", "hair drier",
+    "toothbrush",
+]
+
+
+def jsonable(value):
+    if isinstance(value, dict):
+        return {str(k): jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [jsonable(v) for v in value]
+    if hasattr(value, "item"):
+        return value.item()
+    if isinstance(value, Path):
+        return str(value)
+    return value
+
+
+def resolve(root: Path, value: str) -> Path:
+    p = Path(value)
+    return p if p.is_absolute() else (root / p)
+
+
+def remap_label(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if not src.exists():
+        dst.write_text("", encoding="utf-8")
+        return
+    lines: list[str] = []
+    for line in src.read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if len(parts) < 5:
+            continue
+        cls = int(float(parts[0]))
+        if cls not in PROJECT_TO_COCO:
+            continue
+        parts[0] = str(PROJECT_TO_COCO[cls])
+        lines.append(" ".join(parts))
+    dst.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--weights", default="yolo11n.pt")
+    ap.add_argument("--data", required=True)
+    ap.add_argument("--split", default="test")
+    ap.add_argument("--out", default="ml/reports/baseline_zero_shot")
+    ap.add_argument("--imgsz", type=int, default=640)
+    ap.add_argument("--conf", type=float, default=0.001)
+    ap.add_argument("--iou", type=float, default=0.6)
+    ap.add_argument("--keep-temp", action="store_true")
+    args = ap.parse_args()
+
+    data = yaml.safe_load(Path(args.data).read_text(encoding="utf-8"))
+    root = Path(data.get("path", "."))
+    if not root.is_absolute():
+        root = (Path(args.data).parent / root).resolve()
+
+    split_value = data.get(args.split)
+    if not split_value:
+        raise SystemExit(f"В {args.data} нет ключа {args.split}")
+    if isinstance(split_value, list) or str(split_value).endswith(".txt"):
+        raise SystemExit("Скрипт поддерживает только папку images/<split>, а не список .txt")
+
+    test_dir = resolve(root, str(split_value))
+    labels_dir = resolve(root, str(split_value).replace("images", "labels", 1))
+    if not test_dir.exists():
+        raise SystemExit(f"Нет test-изображений: {test_dir}")
+
+    temp_root = Path(tempfile.mkdtemp(prefix="zero_shot_"))
+    try:
+        dst_images = temp_root / "images" / args.split
+        dst_labels = temp_root / "labels" / args.split
+        shutil.copytree(test_dir, dst_images)
+
+        for img in sorted(dst_images.rglob("*")):
+            if img.suffix.lower() not in IMG_EXTS:
+                continue
+            rel = img.relative_to(dst_images)
+            remap_label(labels_dir / rel.with_suffix(".txt"), dst_labels / rel.with_suffix(".txt"))
+
+        temp_yaml = temp_root / "dataset_zero.yaml"
+        temp_yaml.write_text(
+            yaml.safe_dump(
+                {
+                    "path": str(temp_root),
+                    "train": f"images/{args.split}",
+                    "val": f"images/{args.split}",
+                    "test": f"images/{args.split}",
+                    "names": {i: name for i, name in enumerate(COCO_NAMES)},
+                },
+                allow_unicode=True,
+                sort_keys=False,
+            ),
+            encoding="utf-8",
+        )
+
+        model = YOLO(args.weights)
+        metrics = model.val(
+            data=str(temp_yaml),
+            split=args.split,
+            imgsz=args.imgsz,
+            conf=args.conf,
+            iou=args.iou,
+            classes=[2, 3, 5, 7],
+            plots=True,
+            project="ml/runs/val_zero_shot",
+            name=Path(args.out).name,
+            verbose=True,
+        )
+
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        summary = metrics.summary()
+        keep = {"car", "motorcycle", "bus", "truck"}
+        summary = [row for row in summary if str(row.get("Class", "")) in keep] or summary
+        if summary:
+            with (out / "per_class.csv").open("w", newline="", encoding="utf-8") as f:
+                writer = csv.DictWriter(f, fieldnames=list(summary[0].keys()))
+                writer.writeheader()
+                writer.writerows(summary)
+
+        payload = {
+            "weights": args.weights,
+            "data": args.data,
+            "split": args.split,
+            "imgsz": args.imgsz,
+            "conf": args.conf,
+            "iou": args.iou,
+            "classes_coco": [2, 3, 5, 7],
+            "class_mapping": {"car": 2, "truck": 7, "bus": 5, "motorcycle": 3},
+            "overall": jsonable(metrics.results_dict),
+            "per_class": jsonable(summary),
+            "speed_ms": jsonable(getattr(metrics, "speed", {})),
+            "save_dir": str(getattr(metrics, "save_dir", "")),
+        }
+        (out / "metrics.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+    finally:
+        if not args.keep_temp:
+            shutil.rmtree(temp_root, ignore_errors=True)
+        else:
+            print(f"Temp dataset: {temp_root}")
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+FILE: ml\scripts\prelabel.py
+================================================================================
+"""Предразметка кадров COCO-моделью YOLO.
+
+Оставляет только car/truck/bus/motorcycle, переводит COCO ID в ID проекта
+и пишет YOLO-файлы в 5 колонок (готово для обучения).
+
+Пример:
+    python ml/scripts/prelabel.py --source data/frames --out data/labels_source --preview data/preview_pre
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from pathlib import Path
+
+import cv2
+from ultralytics import YOLO
+
+IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+PROJECT_NAMES = {0: "car", 1: "truck", 2: "bus", 3: "motorcycle"}
+# COCO: car=2, motorcycle=3, bus=5, truck=7
+COCO_TO_PROJECT = {2: 0, 3: 3, 5: 2, 7: 1}
+
+
+def xyxy_to_yolo(x1: float, y1: float, x2: float, y2: float, w: int, h: int) -> tuple[float, float, float, float]:
+    xc = (x1 + x2) / 2.0 / w
+    yc = (y1 + y2) / 2.0 / h
+    bw = (x2 - x1) / w
+    bh = (y2 - y1) / h
+    return xc, yc, bw, bh
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--source", required=True, help="папка с кадрами или один файл")
+    ap.add_argument("--model", default="yolo11x.pt", help="COCO-модель для предразметки")
+    ap.add_argument("--out", required=True, help="куда писать YOLO label-файлы")
+    ap.add_argument("--preview", default=None, help="куда писать превью с боксами")
+    ap.add_argument("--conf", type=float, default=0.25)
+    ap.add_argument("--iou", type=float, default=0.5)
+    ap.add_argument("--imgsz", type=int, default=640)
+    args = ap.parse_args()
+
+    source = Path(args.source)
+    out = Path(args.out)
+    preview = Path(args.preview) if args.preview else None
+    out.mkdir(parents=True, exist_ok=True)
+    if preview:
+        preview.mkdir(parents=True, exist_ok=True)
+
+    if source.is_dir():
+        images = sorted(p for p in source.rglob("*") if p.suffix.lower() in IMG_EXTS)
+    else:
+        images = [source]
+    if not images:
+        raise SystemExit(f"Нет изображений: {source}")
+
+    model = YOLO(args.model)
+    counts: Counter[int] = Counter()
+    total_boxes = 0
+
+    results = model.predict(
+        source=[str(p) for p in images],
+        conf=args.conf,
+        iou=args.iou,
+        imgsz=args.imgsz,
+        classes=[2, 3, 5, 7],  # car, motorcycle, bus, truck; превью тоже будет чистым
+        stream=True,
+        verbose=False,
+        rect=False,
+    )
+
+    for result in results:
+        src_path = Path(result.path)
+        if source.is_dir():
+            try:
+                rel = src_path.resolve().relative_to(source.resolve())
+            except ValueError:
+                rel = Path(src_path.name)
+        else:
+            rel = Path(src_path.name)
+
+        h, w = result.orig_shape
+        lines: list[str] = []
+        boxes = result.boxes
+
+        if boxes is not None and len(boxes) > 0:
+            xyxy = boxes.xyxy.cpu().numpy()
+            cls = boxes.cls.cpu().numpy().astype(int)
+            for (x1, y1, x2, y2), coco_cls in zip(xyxy, cls):
+                if int(coco_cls) not in COCO_TO_PROJECT:
+                    continue
+                pid = COCO_TO_PROJECT[int(coco_cls)]
+                xc, yc, bw, bh = xyxy_to_yolo(float(x1), float(y1), float(x2), float(y2), w, h)
+                xc = min(max(xc, 0.0), 1.0)
+                yc = min(max(yc, 0.0), 1.0)
+                bw = min(max(bw, 0.0), 1.0)
+                bh = min(max(bh, 0.0), 1.0)
+                if bw <= 1e-6 or bh <= 1e-6:
+                    continue
+                lines.append(f"{pid} {xc:.6f} {yc:.6f} {bw:.6f} {bh:.6f}")
+                counts[pid] += 1
+                total_boxes += 1
+
+        label_path = out / rel.with_suffix(".txt")
+        label_path.parent.mkdir(parents=True, exist_ok=True)
+        label_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+        if preview:
+            vis = result.plot()
+            preview_path = preview / rel.with_suffix(".jpg")
+            preview_path.parent.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(preview_path), vis)
+
+    print(f"Изображений: {len(images)}")
+    print(f"Боксов: {total_boxes}")
+    print("По классам:", {PROJECT_NAMES[k]: v for k, v in sorted(counts.items())})
+    print(f"Labels: {out}")
+    if preview:
+        print(f"Preview: {preview}")
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+FILE: ml\scripts\dataset_tools.py
+================================================================================
+"""Инструменты датасета: split и stats.
+
+Пример split:
+    python ml/scripts/dataset_tools.py split ^
+      --images data/frames ^
+      --labels data/labels_source ^
+      --out data ^
+      --group-regex "^([^_]+)" ^
+      --seed 42 ^
+      --clean
+
+Пример stats:
+    python ml/scripts/dataset_tools.py stats ^
+      --images data/images/train ^
+      --labels data/labels/train ^
+      --out data/stats_train.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import random
+import re
+import shutil
+from collections import Counter, defaultdict
+from pathlib import Path
+
+IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+CLASS_NAMES = {0: "car", 1: "truck", 2: "bus", 3: "motorcycle"}
+
+
+def list_images(root: Path) -> list[Path]:
+    if root.is_file():
+        return [root]
+    return sorted(p for p in root.rglob("*") if p.suffix.lower() in IMG_EXTS)
+
+
+def group_key(path: Path, images_root: Path, pattern: str | None) -> str:
+    if pattern:
+        m = re.match(pattern, path.stem)
+        if m:
+            return m.group(1) if m.groups() else m.group(0)
+        return path.stem
+    try:
+        rel = path.relative_to(images_root)
+    except ValueError:
+        return path.parent.name
+    # Если есть подпапка камеры/сцены — группируем по ней.
+    if len(rel.parts) > 1:
+        return rel.parts[0]
+    return path.stem
+
+
+def split_contiguous(images: list[Path], train: float, val: float) -> dict[str, list[Path]]:
+    n = len(images)
+    n_train = max(1, int(round(n * train)))
+    n_val = max(1, int(round(n * val)))
+    if n_train + n_val >= n:
+        n_train = max(1, n - 2)
+        n_val = 1
+    return {
+        "train": images[:n_train],
+        "val": images[n_train : n_train + n_val],
+        "test": images[n_train + n_val :],
+    }
+
+
+def cmd_split(args: argparse.Namespace) -> None:
+    images_root = Path(args.images)
+    labels_root = Path(args.labels)
+    out = Path(args.out)
+    images = list_images(images_root)
+    if not images:
+        raise SystemExit(f"Нет изображений: {images_root}")
+
+    if args.clean:
+        for sub in ("images", "labels", "splits"):
+            target = (out / sub).resolve()
+            for src in (images_root.resolve(), labels_root.resolve()):
+                if src == target or target in src.parents:
+                    raise SystemExit(
+                        f"Опасный --clean: исходная папка {src} совпадает с {target} "
+                        "или лежит внутри неё. Храни исходную разметку в data/labels_source, "
+                        "а не в data/labels."
+                    )
+            if target.exists():
+                shutil.rmtree(target)
+                print(f"Очищено: {target}")
+    else:
+        stale = []
+        for sub in ("images", "labels"):
+            target = out / sub
+            if target.exists() and any(target.rglob("*")):
+                stale.append(str(target))
+        if stale:
+            print(
+                "WARNING: целевые папки уже не пустые: "
+                + ", ".join(stale)
+                + ". Повторный split может оставить старые файлы в train/test. "
+                "Запусти с --clean, чтобы пересобрать сплит с нуля."
+            )
+
+    groups: dict[str, list[Path]] = defaultdict(list)
+    for p in images:
+        groups[group_key(p, images_root, args.group_regex)].append(p)
+
+    keys = sorted(groups)
+    rng = random.Random(args.seed)
+
+    if len(keys) >= 3:
+        rng.shuffle(keys)
+        n = len(keys)
+        n_train = max(1, int(round(n * args.train)))
+        n_val = max(1, int(round(n * args.val)))
+        if n_train + n_val >= n:
+            n_train = max(1, n - 2)
+            n_val = 1
+        split_paths = {
+            "train": [p for k in keys[:n_train] for p in groups[k]],
+            "val": [p for k in keys[n_train : n_train + n_val] for p in groups[k]],
+            "test": [p for k in keys[n_train + n_val :] for p in groups[k]],
+        }
+        mode = f"group split by {len(keys)} groups"
+    else:
+        split_paths = split_contiguous(images, args.train, args.val)
+        mode = "contiguous temporal split (groups < 3)"
+        print(
+            "WARNING: найдено меньше 3 групп/сцен. Сделан непрерывный сплит по сортировке имён. "
+            "Для честного test добавь разные камеры/дни/сцены — иначе кадры почти одинаковые."
+        )
+
+    print("Изображений по сплитам:", {split: len(paths) for split, paths in split_paths.items()})
+    for split, paths in split_paths.items():
+        expected = len(images) * getattr(args, split)
+        if expected > 0 and abs(len(paths) - expected) > 0.5 * expected:
+            print(
+                f"WARNING: {split} сильно перекошен: {len(paths)} из {len(images)} "
+                f"(ожидалось ~{expected:.0f}). Проверь группы/сцены."
+            )
+
+    missing_labels = 0
+    manifest: dict[str, object] = {
+        "mode": mode,
+        "seed": args.seed,
+        "ratios": {"train": args.train, "val": args.val, "test": args.test},
+        "splits": {},
+    }
+
+    for split, paths in split_paths.items():
+        (out / "images" / split).mkdir(parents=True, exist_ok=True)
+        (out / "labels" / split).mkdir(parents=True, exist_ok=True)
+        rel_list: list[str] = []
+        for img in paths:
+            if images_root.is_dir():
+                try:
+                    rel = img.relative_to(images_root)
+                except ValueError:
+                    rel = Path(img.name)
+            else:
+                rel = Path(img.name)
+            dst_img = out / "images" / split / rel
+            dst_img.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(img, dst_img)
+
+            src_label = labels_root / rel.with_suffix(".txt")
+            dst_label = out / "labels" / split / rel.with_suffix(".txt")
+            dst_label.parent.mkdir(parents=True, exist_ok=True)
+            if src_label.exists():
+                shutil.copy2(src_label, dst_label)
+            else:
+                dst_label.write_text("", encoding="utf-8")
+                missing_labels += 1
+            rel_list.append(f"images/{split}/{rel.as_posix()}")
+
+        split_txt = out / "splits" / f"{split}.txt"
+        split_txt.parent.mkdir(parents=True, exist_ok=True)
+        split_txt.write_text("\n".join(rel_list) + "\n", encoding="utf-8")
+        manifest["splits"][split] = {"images": len(paths), "list": str(split_txt)}
+
+    manifest["missing_labels_created_empty"] = missing_labels
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(manifest, indent=2, ensure_ascii=False))
+
+
+def cmd_stats(args: argparse.Namespace) -> None:
+    images = list_images(Path(args.images))
+    labels_root = Path(args.labels)
+    counts: Counter[int] = Counter()
+    areas: list[float] = []
+    widths: list[float] = []
+    heights: list[float] = []
+    negative_images = 0
+    missing_labels = 0
+    bad_lines = 0
+
+    images_root = Path(args.images)
+    for img in images:
+        if images_root.is_dir():
+            try:
+                rel = img.relative_to(images_root)
+            except ValueError:
+                rel = Path(img.name)
+        else:
+            rel = Path(img.name)
+        label = labels_root / rel.with_suffix(".txt")
+        if not label.exists():
+            missing_labels += 1
+            continue
+        lines = [ln.strip() for ln in label.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        if not lines:
+            negative_images += 1
+            continue
+        for ln in lines:
+            parts = ln.split()
+            if len(parts) < 5:
+                bad_lines += 1
+                continue
+            try:
+                cls = int(float(parts[0]))
+                w = float(parts[3])
+                h = float(parts[4])
+            except ValueError:
+                bad_lines += 1
+                continue
+            counts[cls] += 1
+            widths.append(w)
+            heights.append(h)
+            areas.append(w * h)
+
+    def mean(xs: list[float]) -> float:
+        return sum(xs) / len(xs) if xs else 0.0
+
+    payload = {
+        "images": len(images),
+        "instances": sum(counts.values()),
+        "per_class": {CLASS_NAMES.get(k, str(k)): v for k, v in sorted(counts.items())},
+        "negative_images": negative_images,
+        "missing_labels": missing_labels,
+        "bad_lines": bad_lines,
+        "bbox_norm": {
+            "width_mean": mean(widths),
+            "height_mean": mean(heights),
+            "area_mean": mean(areas),
+            "area_min": min(areas) if areas else 0.0,
+            "area_max": max(areas) if areas else 0.0,
+        },
+    }
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sp = sub.add_parser("split")
+    sp.add_argument("--images", required=True)
+    sp.add_argument("--labels", required=True)
+    sp.add_argument("--out", required=True)
+    sp.add_argument("--group-regex", default=None)
+    sp.add_argument("--seed", type=int, default=42)
+    sp.add_argument("--clean", action="store_true", help="удалить старые images/labels/splits перед сплитом")
+    sp.add_argument("--train", type=float, default=0.70)
+    sp.add_argument("--val", type=float, default=0.15)
+    sp.add_argument("--test", type=float, default=0.15)
+    sp.set_defaults(func=cmd_split)
+
+    st = sub.add_parser("stats")
+    st.add_argument("--images", required=True)
+    st.add_argument("--labels", required=True)
+    st.add_argument("--out", required=True)
+    st.set_defaults(func=cmd_stats)
+
+    args = ap.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
+
+
+================================================================================
+FILE: ml\docs\preprocess_postprocess.md
+================================================================================
+# Препроцессинг и постпроцессинг ONNX для Rust
+
+Этот документ — контракт между ML и Rust. Если боксы в Rust не совпадают с Python, проверяй пункты по порядку.
+
+## 1. Вход
+
+- Изображение читается как BGR (OpenCV) или RGB — главное, дальше привести к RGB.
+- Модель ожидает вход `1 × 3 × 640 × 640`, `float32`, значения `0..1`.
+- Letterbox: квадрат 640×640, серый padding `(114, 114, 114)`, изображение центрируется.
+
+Алгоритм letterbox:
+
+```text
+scale = min(640 / width, 640 / height)
+new_w = round(width * scale)
+new_h = round(height * scale)
+resized = resize(image, new_w, new_h, INTER_LINEAR)
+
+dw = 640 - new_w
+dh = 640 - new_h
+left   = round(dw / 2 - 0.1)
+right  = round(dw / 2 + 0.1)
+top    = round(dh / 2 - 0.1)
+bottom = round(dh / 2 + 0.1)
+
+padded = copyMakeBorder(resized, top, bottom, left, right, BORDER_CONSTANT, 114)
+rgb = cvtColor(padded, BGR -> RGB)
+x = rgb.astype(float32) / 255.0
+x = transpose(x, HWC -> CHW)
+x = x[None, ...]  # 1x3x640x640
+```
+
+Важно: `left/right` и `top/bottom` считаются через `round(... - 0.1)` и `round(... + 0.1)`, как в Ultralytics. Если сделать просто `dw // 2`, на нечётном padding боксы могут сместиться на 1 px.
+
+## 2. Выходы модели
+
+### 2.1. NMS-модель (`*_nms.onnx`) — рекомендуется для ЛР2
+
+Выход обычно `1 × 300 × 6`.
+
+Каждая строка: `[x1, y1, x2, y2, score, class_id]` в координатах **letterbox-изображения 640×640**, а не исходного кадра.
+
+Это важно: даже при `nms=True` модель не знает размер исходного видео. Она видела только тензор 640×640. Поэтому Rust обязан снять padding и разделить на scale. Если отдать в Rust «боксы уже в координатах исходника» — рамки уедут мимо машин.
+
+Постобработка:
+
+1. Для каждой строки: если `score < conf_threshold` — пропустить.
+2. `class_id` — ID класса модели. Для `class_space: project4` это 0–3. Для `class_space: coco80` это COCO ID; оставить только 2 (car), 3 (motorcycle), 5 (bus), 7 (truck) и смапить в project ID.
+3. Перевести бокс из letterbox-координат в исходные:
+
+```text
+x1 = (x1 - left) / scale
+y1 = (y1 - top) / scale
+x2 = (x2 - left) / scale
+y2 = (y2 - top) / scale
+```
+
+4. Ограничить координаты: `[0, width]`, `[0, height]`.
+5. NMS уже внутри модели, повторно не делать.
+
+Если `ort` в Rust не открывает NMS-модель (встроенный ONNX-оператор NMS иногда капризничает на разных execution providers) — используйте `*_raw.onnx` и сделайте NMS в Rust. Оба файла экспортируются одним скриптом, так что это не блокирует интеграцию.
+
+**Пороги в NMS-модели запечены.** При экспорте мы ставим `conf=0.10` и `iou=0.45`. В Rust/Python можно поднять conf фильтром (например, до 0.25), но нельзя опустить ниже 0.10 или изменить iou без переэкспорта. Значения смотри в `nms_export` манифеста.
+
+### 2.2. Raw-модель (`*_raw.onnx`) — для ЛР3, если нужен свой NMS
+
+Выход обычно `1 × (4 + nc) × anchors`, например `1 × 8 × 8400` для 4 классов.
+
+Каждая колонка: `[cx, cy, w, h, score_class_0, ..., score_class_n]`.
+
+Постобработка:
+
+1. Транспонировать в `[anchors, 4 + nc]`.
+2. Для каждой строки: `class_id = argmax(scores)`, `score = max(scores)`.
+3. Отфильтровать `score < conf_threshold`.
+4. `cx,cy,w,h -> x1,y1,x2,y2`.
+5. Class-aware NMS с `iou_threshold` (0.45).
+6. Перевести боксы из letterbox в исходные координаты, как выше.
+7. Ограничить координаты.
+
+## 3. Классы
+
+Главный источник истины — `class_map` в `model_manifest.json`:
+
+```json
+{
+  "class_map": {
+    "2": {"project_id": 0, "name": "car"},
+    "3": {"project_id": 3, "name": "motorcycle"},
+    "5": {"project_id": 2, "name": "bus"},
+    "7": {"project_id": 1, "name": "truck"}
+  },
+  "ignore_unmapped_classes": true
+}
+```
+
+Rust читает `class_map` один раз и не переписывает код при переходе `coco80` → `project4`.
+Если source class_id нет в `class_map` — детекция игнорируется.
+
+### project4 (fine-tune)
+
+| ID | Класс |
+|---:|---|
+| 0 | car |
+| 1 | truck |
+| 2 | bus |
+| 3 | motorcycle |
+
+### coco80 (zero-shot `yolo11n.pt`)
+
+Оставить только:
+
+| COCO ID | project ID | Класс |
+|---:|---:|---|
+| 2 | 0 | car |
+| 3 | 3 | motorcycle |
+| 5 | 2 | bus |
+| 7 | 1 | truck |
+
+Остальные классы COCO игнорировать.
+
+## 4. Формат JSON для Rust
+
+`reference_infer.py` выдаёт:
+
+```json
+{
+  "schema_version": "1.0",
+  "model": "ml/models/best_nms.onnx",
+  "output_kind": "nms",
+  "class_space": "project4",
+  "input_size": [640, 640],
+  "image": "frame_0001.jpg",
+  "source_image": "data/images/test/frame_0001.jpg",
+  "width": 1920,
+  "height": 1080,
+  "detections": [
+    {
+      "class_id": 0,
+      "source_class_id": 0,
+      "class_name": "car",
+      "confidence": 0.93,
+      "bbox_xyxy": [100.0, 200.0, 220.0, 320.0]
+    }
+  ]
+}
+```
+
+`bbox_xyxy` — в координатах исходного изображения, не letterbox.
+
+В `ml/golden` поле `image` относительное и указывает на скопированный рядом файл (`frame_0001.jpg`). Поле `source_image` — исходный путь для трассировки. Rust в golden-тесте открывает `golden_dir / image`.
+
+## 5. Golden-тест для Rust
+
+1. Взять 10–20 изображений из test.
+2. Прогнать `reference_infer.py` с `--golden-dir ml/golden`.
+3. В Rust-тесте для каждого изображения:
+   - загрузить ONNX;
+   - выполнить препроцессинг по этому документу;
+   - получить детекции;
+   - сравнить с golden:
+     - класс совпал;
+     - IoU боксов > 0.95;
+     - `abs(conf - golden_conf) < 0.02`;
+     - количество детекций совпадает с допуском ±1.
+
+Если не совпадает:
+
+- проверь BGR/RGB;
+- проверь порядок `CHW` vs `HWC`;
+- проверь `left/top` и `scale`;
+- проверь, не применён ли NMS дважды;
+- проверь, не перепутаны `xywh` и `xyxy`;
+- проверь `class_space` (COCO80 vs project4).
+
+## 6. Пороги для ЛР2
+
+- `conf_threshold = 0.25` — стартовое значение для детекции.
+- `iou_threshold = 0.45` — для NMS raw-модели.
+- Для событий/тревог можно поднять conf до 0.5, чтобы меньше ложных срабатываний.
+- Все пороги хранить в конфиге, не хардкодить в Rust.
+
+
+================================================================================
+FILE: ml\requirements.txt
+================================================================================
+ultralytics>=8.3.0
+onnx>=1.17.0
+onnxruntime>=1.20.0
+opencv-python>=4.10.0
+numpy>=1.26.0
+pandas>=2.2.0
+matplotlib>=3.9.0
+seaborn>=0.13.0
+scikit-learn>=1.5.0
+pyyaml>=6.0.0
+
+
+================================================================================
+FILE: ml\setup.ps1
+================================================================================
+# Проверка окружения и установка зависимостей для ML.
+# Запуск из корня проекта:
+#   powershell -ExecutionPolicy Bypass -File ml\setup.ps1
+
+$ErrorActionPreference = "Stop"
+
+$projectRoot = Split-Path -Parent $PSScriptRoot
+Set-Location $projectRoot
+
+Write-Host "Project root: $projectRoot"
+
+if (-not (Get-Command py -ErrorAction SilentlyContinue)) {
+    Write-Host "py launcher не найден. Установи Python 3.12:"
+    Write-Host "  winget install -e --id Python.Python.3.12"
+    exit 1
+}
+
+$versions = & py -0p 2>&1
+Write-Host $versions
+
+cmd /c "py -3.12 --version >nul 2>&1"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host ""
+    Write-Host "Python 3.12 не найден. Сейчас доступен только другой Python."
+    Write-Host "Установи 3.12 и повтори:"
+    Write-Host "  winget install -e --id Python.Python.3.12"
+    exit 1
+}
+
+$venv = Join-Path $projectRoot ".venv"
+if (-not (Test-Path $venv)) {
+    Write-Host "Создаю venv на Python 3.12..."
+    & py -3.12 -m venv $venv
+}
+
+$python = Join-Path $venv "Scripts\python.exe"
+if (-not (Test-Path $python)) {
+    throw "Не найден $python"
+}
+
+Write-Host "Устанавливаю PyTorch cu128..."
+& $python -m pip install --upgrade pip
+& $python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+
+Write-Host "Устанавливаю остальные зависимости..."
+& $python -m pip install -r (Join-Path $projectRoot "ml\requirements.txt")
+
+Write-Host "Проверка CUDA:"
+& $python -c "import torch; print('torch', torch.__version__); print('cuda_available', torch.cuda.is_available()); print('gpu', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'none')"
+
+Write-Host ""
+Write-Host "Готово. Активация: .\.venv\Scripts\Activate.ps1"
+
+
+================================================================================
+FILE: .gitignore
+================================================================================
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+ml/runs/
+ml/reports/
+ml/models/*.onnx
+data/
+*.onnx
+*.pt
+*.pth
+*.engine
+
+

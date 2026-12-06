@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+ml/runs/
+runs/
+ml/models/*.onnx
+data/
+*.onnx
+*.pt
+*.pth
+*.engine

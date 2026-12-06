@@ -1,0 +1,84 @@
+# Smart Parking Monitor
+
+Прототип системы мониторинга парковочного пространства и фиксации нарушений по видео со стационарных камер.
+
+## Стек
+
+- **ML:** Python 3.12, PyTorch 2.11 + CUDA 12.8, Ultralytics YOLO11s, ONNX Runtime.
+- **Движок:** Rust, ONNX Runtime (`ort`), FFmpeg/`ffmpeg-sidecar`, трекинг, зоны, таймеры нарушений.
+- **Бэкенд:** FastAPI, SQLite, WebSocket, HTML5/JS-дашборд.
+- **Разметка зон:** `roi_config.json`, редактор полигонов.
+
+## Структура
+
+```text
+ml/            подготовка данных, обучение, экспорт ONNX, golden-тесты
+rust_dev/      готовый пакет для Rust: ONNX, manifest, golden, контракт
+docs/          план проекта и распределение ролей
+data/          датасет (не хранится в Git)
+```
+
+## Модель
+
+Финальная модель — YOLO11s, эксперимент `final_s_640`:
+
+- 4 класса: `0 car`, `1 truck`, `2 bus`, `3 motorcycle`;
+- вход `1×3×640×640`, letterbox 640, RGB, `/255`;
+- `best_nms.onnx` — выход `[1, 300, 6]`, NMS внутри;
+- `best_raw.onnx` — выход `[1, 8, 8400]`, NMS делать в Rust;
+- NMS-выход в координатах **letterbox 640**, не исходного кадра.
+
+Метрики на отложенном test:
+
+| Класс | mAP@0.5 | mAP@0.5:0.95 |
+|---|---:|---:|
+| overall | 68.8 % | 46.0 % |
+| car | 86.0 % | 61.6 % |
+| bus | 87.6 % | 67.2 % |
+| truck | 35.6 % | 21.3 % |
+| motorcycle | 66.0 % | 33.8 % |
+
+Низкий `truck` связан с различием таксономии UA-DETRAC и COCO: пикапы и фургоны в одном датасете отнесены к `car`, в другом — к `truck`. Для occupancy и нарушений важнее факт детекции ТС и нижняя точка рамки.
+
+## Быстрый старт ML
+
+```powershell
+cd C:\parking\ml_ro
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+pip install -r ml\requirements.txt
+```
+
+Экспорт ONNX:
+
+```powershell
+python ml\scripts\export_onnx.py --weights ml\runs\final_s_640\weights\best.pt --out-dir ml\models --imgsz 640 --nms-conf 0.10 --nms-iou 0.45 --metrics ml\reports\final_s_640\metrics.json
+```
+
+Проверка одного кадра:
+
+```powershell
+python ml\scripts\reference_infer.py --model ml\models\best_nms.onnx --source data\test_frames\test_03.jpg --manifest ml\models\model_manifest_latest.json --class-space auto --out ml\reports\smoke --conf 0.25 --iou 0.45 --imgsz 640 --save-preview
+```
+
+## Пакет для Rust
+
+В `rust_dev/` лежат:
+
+- `best_nms.onnx`, `best_raw.onnx`;
+- `model_manifest_latest.json`;
+- `inference.yaml`;
+- `preprocess_postprocess.md`;
+- `reference_infer.py`;
+- `golden/` — 23 пары изображение + JSON;
+- `README.md` с контрактом интеграции.
+
+ONNX-файлы исключены из Git из-за размера и приложены к релизу `v1.0.0`.
+
+## Документация
+
+- `docs/План_команды_5_дней.md` — роли и график.
+- `docs/План_проекта_Smart_Parking.md` — полный пайплайн и контракты.
+- `ml/README.md` — ML-часть.
+- `rust_dev/README.md` — интеграция с Rust.
