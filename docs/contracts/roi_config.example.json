@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0",
+  "camera_id": "cam-01",
+  "reference_frame": {
+    "width": 1280,
+    "height": 720,
+    "image": null
+  },
+  "zones": [
+    {
+      "id": "P-001",
+      "name": "Место 1",
+      "type": "parking",
+      "polygon": [
+        [
+          50,
+          200
+        ],
+        [
+          350,
+          200
+        ],
+        [
+          350,
+          500
+        ],
+        [
+          50,
+          500
+        ]
+      ],
+      "anchor": "bottom_center",
+      "min_overlap": 0.1,
+      "max_duration_sec": 120,
+      "allowed_classes": [],
+      "enabled": true
+    },
+    {
+      "id": "F-001",
+      "name": "Проезд",
+      "type": "no_stop",
+      "polygon": [
+        [
+          450,
+          200
+        ],
+        [
+          750,
+          200
+        ],
+        [
+          750,
+          500
+        ],
+        [
+          450,
+          500
+        ]
+      ],
+      "anchor": "bottom_center",
+      "min_overlap": 0.1,
+      "max_duration_sec": 120,
+      "allowed_classes": [],
+      "enabled": true
+    },
+    {
+      "id": "E-001",
+      "name": "Выезд",
+      "type": "exit",
+      "polygon": [
+        [
+          850,
+          200
+        ],
+        [
+          1150,
+          200
+        ],
+        [
+          1150,
+          500
+        ],
+        [
+          850,
+          500
+        ]
+      ],
+      "anchor": "bottom_center",
+      "min_overlap": 0.1,
+      "max_duration_sec": 120,
+      "allowed_classes": [],
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Smart Parking · Мониторинг</title>
+    <link rel="stylesheet" href="/static/app.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"
+        ><span class="brand-mark" aria-hidden="true">P</span>Smart Parking</a
+      >
+      <nav aria-label="Разделы">
+        <button class="tab active" data-tab="monitor">Мониторинг</button
+        ><button class="tab" data-tab="editor">Редактор зон</button>
+      </nav>
+      <div class="connections">
+        <span id="wsState" class="badge muted">WebSocket · подключение…</span>
+        <span id="engineState" class="badge muted">Движок не подключён</span>
+      </div>
+      <a class="api" href="/docs" target="_blank" rel="noopener">API ↗</a>
+    </header>
+    <main>
+      <div id="notice" role="status" hidden></div>
+      <section id="monitor">
+        <div class="workspace-title">
+          <h1>Мониторинг</h1>
+          <code>cam-01</code>
+        </div>
+        <div class="stats">
+          <article>
+            <span>Свободно</span><strong id="free">—</strong
+            ><small>парковочных мест</small>
+          </article>
+          <article>
+            <span>Занято</span><strong id="occupied">—</strong
+            ><small>включая нарушения на местах</small>
+          </article>
+          <article class="danger">
+            <span>Нарушения</span><strong id="violations">—</strong
+            ><small>зон по последнему состоянию</small>
+          </article>
+          <article>
+            <span>Производительность</span><strong id="fps">—</strong
+            ><small id="latency">ожидание heartbeat</small
+            ><small class="demo-note">В демо значения синтетические</small>
+          </article>
+        </div>
+        <div class="monitor-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Карта парковки</h2>
+                <p id="occupancyTime">Данные от движка ещё не получены</p>
+              </div>
+              <span class="badge muted">Опорный кадр</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas
+                id="map"
+                width="1280"
+                height="720"
+                aria-label="Карта зон парковки"
+              ></canvas>
+            </div>
+            <div class="legend">
+              <span><i class="dot free"></i>Свободно</span
+              ><span><i class="dot occupied"></i>Занято</span
+              ><span><i class="dot violation"></i>Нарушение</span
+              ><span><i class="dot unknown"></i>Нет данных</span>
+            </div>
+          </section>
+          <aside class="panel">
+            <div class="panel-head">
+              <h2>Зоны камеры</h2>
+              <span id="zoneCount" class="badge muted">0</span>
+            </div>
+            <div id="zoneList" class="zone-list"></div>
+            <section class="zone-inspector">
+              <h3>Выбранная зона</h3>
+              <div id="zoneDetails" class="subtle">
+                Выберите зону на карте, чтобы увидеть её состояние.
+              </div>
+            </section>
+          </aside>
+        </div>
+        <section class="panel journal">
+          <div class="panel-head">
+            <div>
+              <h2>Журнал нарушений</h2>
+            </div>
+            <span id="eventCount" class="badge muted">0 событий</span>
+          </div>
+          <form id="filters" class="filters">
+            <label
+              >Тип<select id="typeFilter">
+                <option value="">Все типы</option>
+                <option value="no_stop">Остановка запрещена</option>
+                <option value="overstay">Превышение времени</option>
+                <option value="blocking_exit">Блокировка выезда</option>
+              </select></label
+            ><label
+              >Статус<select id="statusFilter">
+                <option value="">Все статусы</option>
+                <option value="new">Новые</option>
+                <option value="confirmed">Подтверждённые</option>
+                <option value="dismissed">Отклонённые</option>
+              </select></label
+            ><label>С<input type="datetime-local" id="fromFilter" /></label
+            ><label>По<input type="datetime-local" id="toFilter" /></label
+            ><button type="submit" class="secondary">Применить</button>
+          </form>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Время</th>
+                  <th>Нарушение</th>
+                  <th>Зона / трек</th>
+                  <th>Длительность</th>
+                  <th>Статус</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="events"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <button id="prev" class="secondary">← Назад</button
+            ><span id="pageInfo"></span
+            ><button id="next" class="secondary">Далее →</button>
+          </div>
+        </section>
+      </section>
+      <section id="editor" hidden>
+        <div class="editor-top">
+          <div>
+            <h1>Редактор зон</h1>
+            <code>cam-01</code>
+          </div>
+          <div class="actions">
+            <label class="button secondary"
+              >Открыть кадр / видео<input
+                id="frameFile"
+                type="file"
+                accept="image/jpeg,image/png,video/*"
+                class="file-input" /></label
+            ><label class="button secondary"
+              >Импорт JSON<input
+                id="configFile"
+                type="file"
+                accept=".json,application/json"
+                class="file-input" /></label
+            ><button id="export" class="secondary">Экспорт JSON</button
+            ><button id="save">Сохранить</button>
+          </div>
+        </div>
+        <div id="videoBox" class="panel" hidden>
+          <video id="video" controls></video
+          ><button id="capture">Использовать текущий кадр</button>
+        </div>
+        <div class="editor-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <p id="editorHint">
+                Нажмите «Новая зона», затем отметьте не менее 3 вершин.
+              </p>
+              <span id="dimensions" class="badge muted"></span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas
+                id="editCanvas"
+                width="1280"
+                height="720"
+                aria-label="Редактор полигонов"
+              ></canvas>
+            </div>
+            <div class="editor-toolbar">
+              <button id="newZone">Новая зона</button
+              ><button id="undoPoint" class="secondary">
+                Удалить последнюю точку</button
+              ><button id="finishZone" class="secondary">
+                Замкнуть полигон</button
+              ><button id="cancelDraw" class="secondary">
+                Отменить рисование
+              </button>
+            </div>
+          </section>
+          <aside class="panel">
+            <div class="panel-head">
+              <h2>Свойства зоны</h2>
+              <span id="dirty" class="badge muted">Сохранено</span>
+            </div>
+            <label class="field"
+              >Выбрать зону<select id="zoneSelect"></select
+            ></label>
+            <p class="inspector-empty">
+              Выберите полигон на кадре или создайте зону.
+            </p>
+            <form id="zoneForm" hidden>
+              <label
+                >ID<input
+                  id="zoneId"
+                  required
+                  maxlength="128"
+                  pattern="[A-Za-z0-9][A-Za-z0-9_.:\-]{0,127}" /></label
+              ><label
+                >Название<input id="zoneName" required maxlength="100" /></label
+              ><label
+                >Тип<select id="zoneType">
+                  <option value="parking">Парковочное место</option>
+                  <option value="no_stop">Остановка запрещена</option>
+                  <option value="exit">Выезд</option>
+                </select></label
+              ><label
+                >Лимит времени, сек<input
+                  id="zoneDuration"
+                  type="number"
+                  min="1"
+                  max="604800"
+                  step="any"
+                  required /></label
+              ><label
+                >Минимальное перекрытие<input
+                  id="zoneOverlap"
+                  type="number"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  required /></label
+              ><label class="check"
+                ><input id="zoneEnabled" type="checkbox" />Зона включена</label
+              >
+              <fieldset>
+                <legend>Классы ТС (пусто = все)</legend>
+                <div class="classes">
+                  <label
+                    ><input
+                      type="checkbox"
+                      name="classes"
+                      value="car"
+                    />car</label
+                  ><label
+                    ><input
+                      type="checkbox"
+                      name="classes"
+                      value="truck"
+                    />truck</label
+                  ><label
+                    ><input
+                      type="checkbox"
+                      name="classes"
+                      value="bus"
+                    />bus</label
+                  ><label
+                    ><input
+                      type="checkbox"
+                      name="classes"
+                      value="motorcycle"
+                    />motorcycle</label
+                  >
+                </div>
+              </fieldset>
+              <button type="submit">Применить свойства</button
+              ><button
+                id="deleteZone"
+                type="button"
+                class="secondary danger-text"
+              >
+                Удалить зону
+              </button>
+            </form>
+          </aside>
+        </div>
+      </section>
+    </main>
+    <dialog id="eventDialog" aria-labelledby="eventTitle">
+      <div class="dialog-head">
+        <div>
+          <div class="eyebrow">КАРТОЧКА НАРУШЕНИЯ</div>
+          <h2 id="eventTitle"></h2>
+        </div>
+        <button id="closeDialog" class="secondary" aria-label="Закрыть">
+          ✕
+        </button>
+      </div>
+      <div id="eventImages" class="event-images"></div>
+      <dl id="eventInfo"></dl>
+      <div class="actions">
+        <button id="confirmEvent">Подтвердить</button
+        ><button id="dismissEvent" class="secondary">Отклонить</button
+        ><button id="reopenEvent" class="secondary">Вернуть в новые</button>
+      </div>
+    </dialog>
+  </body>
+</html>
