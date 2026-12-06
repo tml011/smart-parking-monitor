@@ -1,0 +1,66 @@
+{
+  "$defs": {
+    "OccupancyZone": {
+      "additionalProperties": false,
+      "properties": {
+        "zone_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+          "title": "Zone Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "free",
+            "occupied",
+            "violation"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "track_ids": {
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 1000,
+          "title": "Track Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "zone_id",
+        "status"
+      ],
+      "title": "OccupancyZone",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "camera_id": {
+      "const": "cam-01",
+      "default": "cam-01",
+      "title": "Camera Id",
+      "type": "string"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "zones": {
+      "items": {
+        "$ref": "#/$defs/OccupancyZone"
+      },
+      "maxItems": 200,
+      "title": "Zones",
+      "type": "array"
+    }
+  },
+  "required": [
+    "timestamp",
+    "zones"
+  ],
+  "title": "Occupancy",
+  "type": "object"
+}

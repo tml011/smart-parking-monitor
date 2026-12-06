@@ -1,0 +1,143 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "event_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Event Id",
+      "type": "string"
+    },
+    "camera_id": {
+      "const": "cam-01",
+      "default": "cam-01",
+      "title": "Camera Id",
+      "type": "string"
+    },
+    "zone_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+      "title": "Zone Id",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "no_stop",
+        "overstay",
+        "blocking_exit"
+      ],
+      "title": "Type",
+      "type": "string"
+    },
+    "track_id": {
+      "minimum": 0,
+      "title": "Track Id",
+      "type": "integer"
+    },
+    "class_name": {
+      "enum": [
+        "car",
+        "truck",
+        "bus",
+        "motorcycle"
+      ],
+      "title": "Class Name",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "detected_at": {
+      "format": "date-time",
+      "title": "Detected At",
+      "type": "string"
+    },
+    "ended_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ended At"
+    },
+    "duration_sec": {
+      "minimum": 0,
+      "title": "Duration Sec",
+      "type": "number"
+    },
+    "confidence": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    },
+    "bbox": {
+      "maxItems": 4,
+      "minItems": 4,
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "title": "Bbox",
+      "type": "array"
+    },
+    "full_frame_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Full Frame Path"
+    },
+    "crop_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Crop Path"
+    },
+    "status": {
+      "const": "new",
+      "default": "new",
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "event_id",
+    "zone_id",
+    "type",
+    "track_id",
+    "class_name",
+    "started_at",
+    "detected_at",
+    "duration_sec",
+    "confidence",
+    "bbox"
+  ],
+  "title": "Event",
+  "type": "object"
+}

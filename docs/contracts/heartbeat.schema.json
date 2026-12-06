@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "camera_id": {
+      "const": "cam-01",
+      "default": "cam-01",
+      "title": "Camera Id",
+      "type": "string"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "fps": {
+      "maximum": 10000,
+      "minimum": 0,
+      "title": "Fps",
+      "type": "number"
+    },
+    "latency_ms": {
+      "minimum": 0,
+      "title": "Latency Ms",
+      "type": "number"
+    },
+    "status": {
+      "default": "ok",
+      "enum": [
+        "ok",
+        "degraded",
+        "error"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "timestamp",
+    "fps",
+    "latency_ms"
+  ],
+  "title": "Heartbeat",
+  "type": "object"
+}
