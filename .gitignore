@@ -12,3 +12,5 @@ data/
 *.engine
 
 *.zip
+target/
+*.dll
