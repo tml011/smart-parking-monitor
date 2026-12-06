@@ -1,0 +1,243 @@
+{
+  "schema_version": "1.0",
+  "camera_id": "cam-01",
+  "reference_frame": {
+    "width": 640,
+    "height": 360,
+    "image": "460379cb1b3645fc97057831795ec2e6.jpg"
+  },
+  "zones": [
+    {
+      "id": "P-001",
+      "name": "Место у ёлок",
+      "type": "parking",
+      "polygon": [
+        [
+          158.0,
+          207.0
+        ],
+        [
+          222.0,
+          207.0
+        ],
+        [
+          225.0,
+          222.0
+        ],
+        [
+          159.0,
+          222.0
+        ]
+      ],
+      "anchor": "bottom_center",
+      "min_overlap": 0.1,
+      "max_duration_sec": 15.0,
+      "allowed_classes": [],
+      "enabled": true
+    },
+    {
+      "id": "P-002",
+      "name": "Ближнее место справа",
+      "type": "parking",
+      "polygon": [
+        [
+          285.0,
+          318.0
+        ],
+        [
+          440.0,
+          318.0
+        ],
+        [
+          453.0,
+          351.0
+        ],
+        [
+          276.0,
+          351.0
+        ]
+      ],
+      "anchor": "bottom_center",
+      "min_overlap": 0.1,
+      "max_duration_sec": 15.0,
+      "allowed_classes": [],
+      "enabled": true
+    },
+    {
+      "id": "P-003",
+      "name": "Ближнее место слева",
+      "type": "parking",
+      "polygon": [
+        [
+          0.0,
+          295.0
+        ],
+        [
+          105.0,
+          299.0
+        ],
+        [
+          123.0,
+          330.0
+        ],
+        [
+          0.0,
+          330.0
+        ]
+      ],
+      "anchor": "bottom_center",
+      "min_overlap": 0.1,
+      "max_duration_sec": 15.0,
+      "allowed_classes": [],
+      "enabled": true
+    },
+    {
+      "id": "P-004",
+      "name": "Серебристая машина слева",
+      "type": "parking",
+      "polygon": [
+        [
+          44.0,
+          260.0
+        ],
+        [
+          142.0,
+          264.0
+        ],
+        [
+          158.0,
+          290.0
+        ],
+        [
+          43.0,
+          290.0
+        ]
+      ],
+      "anchor": "bottom_center",
+      "min_overlap": 0.1,
+      "max_duration_sec": 15.0,
+      "allowed_classes": [],
+      "enabled": true
+    },
+    {
+      "id": "P-005",
+      "name": "Тёмная машина слева",
+      "type": "parking",
+      "polygon": [
+        [
+          115.0,
+          230.0
+        ],
+        [
+          187.0,
+          230.0
+        ],
+        [
+          200.0,
+          250.0
+        ],
+        [
+          115.0,
+          250.0
+        ]
+      ],
+      "anchor": "bottom_center",
+      "min_overlap": 0.1,
+      "max_duration_sec": 15.0,
+      "allowed_classes": [],
+      "enabled": true
+    },
+    {
+      "id": "P-006",
+      "name": "Место у дальней стены",
+      "type": "parking",
+      "polygon": [
+        [
+          240.0,
+          206.0
+        ],
+        [
+          300.0,
+          206.0
+        ],
+        [
+          306.0,
+          222.0
+        ],
+        [
+          237.0,
+          222.0
+        ]
+      ],
+      "anchor": "bottom_center",
+      "min_overlap": 0.1,
+      "max_duration_sec": 15.0,
+      "allowed_classes": [],
+      "enabled": true
+    },
+    {
+      "id": "F-001",
+      "name": "Центральный проезд",
+      "type": "no_stop",
+      "polygon": [
+        [
+          222.0,
+          226.0
+        ],
+        [
+          280.0,
+          226.0
+        ],
+        [
+          269.0,
+          287.0
+        ],
+        [
+          264.0,
+          329.0
+        ],
+        [
+          148.0,
+          329.0
+        ],
+        [
+          179.0,
+          300.0
+        ]
+      ],
+      "anchor": "bottom_center",
+      "min_overlap": 0.1,
+      "max_duration_sec": 15.0,
+      "allowed_classes": [],
+      "enabled": true
+    },
+    {
+      "id": "E-001",
+      "name": "Условный выезд — тестовая зона",
+      "type": "exit",
+      "polygon": [
+        [
+          146.0,
+          332.0
+        ],
+        [
+          264.0,
+          332.0
+        ],
+        [
+          263.0,
+          359.0
+        ],
+        [
+          129.0,
+          359.0
+        ]
+      ],
+      "anchor": "bottom_center",
+      "min_overlap": 0.1,
+      "max_duration_sec": 15.0,
+      "allowed_classes": [],
+      "enabled": false
+    }
+  ]
+}
