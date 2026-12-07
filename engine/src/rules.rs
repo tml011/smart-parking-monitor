@@ -231,3 +231,90 @@ fn sanitize_id(raw: &str) -> String {
         .collect();
     if s.is_empty() { "zone".to_string() } else { s }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::ReferenceFrame;
+
+    fn make_zone(id: &str, zone_type: &str, x1: f32, y1: f32, x2: f32, y2: f32, max_dur: f64) -> ZoneConfig {
+        ZoneConfig {
+            id: id.to_string(),
+            name: id.to_string(),
+            anchor: "bottom_center".to_string(),
+            zone_type: zone_type.to_string(),
+            polygon: vec![[x1, y1], [x2, y1], [x2, y2], [x1, y2]],
+            min_overlap: 0.1,
+            max_duration_sec: Some(max_dur),
+            allowed_classes: vec![],
+            enabled: true,
+        }
+    }
+
+    fn make_track(id: u64, x1: f32, y1: f32, x2: f32, y2: f32) -> Track {
+        Track {
+            id,
+            class_name: "car".to_string(),
+            confidence: 0.9,
+            bbox: BBox { x1, y1, x2, y2 },
+            missed_frames: 0,
+            hits: 5,
+        }
+    }
+
+    fn test_roi() -> RoiConfig {
+        RoiConfig {
+            camera_id: "cam-01".to_string(),
+            reference_frame: ReferenceFrame { width: 640, height: 360 },
+            zones: vec![
+                make_zone("P-001", "parking", 10.0, 100.0, 110.0, 200.0, 15.0),
+                make_zone("F-001", "no_stop", 200.0, 100.0, 320.0, 200.0, 10.0),
+                make_zone("E-001", "exit", 400.0, 100.0, 520.0, 200.0, 10.0),
+            ],
+        }
+    }
+
+    #[test]
+    fn triggers_all_three_violation_types() {
+        let roi = test_roi();
+        let mut engine = RuleEngine::new(2.0);
+        let tracks = vec![
+            make_track(1, 20.0, 110.0, 100.0, 190.0),   // в P-001 (parking)
+            make_track(2, 210.0, 110.0, 310.0, 190.0),  // в F-001 (no_stop)
+            make_track(3, 410.0, 110.0, 510.0, 190.0),  // в E-001 (exit)
+        ];
+
+        // t = 0с: все зоны заняты, нарушений ещё нет
+        let (v0, occ0) = engine.update(&roi, &tracks, 640, 360, 0.0);
+        assert!(v0.is_empty());
+        assert!(occ0.iter().all(|z| z.status == "occupied"));
+
+        // t = 10с: срабатывают no_stop и blocking_exit, overstay ещё рано
+        let (v10, _) = engine.update(&roi, &tracks, 640, 360, 10.0);
+        let types10: Vec<&str> = v10.iter().map(|v| v.event_type.as_str()).collect();
+        assert!(types10.contains(&"no_stop"));
+        assert!(types10.contains(&"blocking_exit"));
+        assert!(!types10.contains(&"overstay"));
+
+        // t = 15с: срабатывает overstay, дублей по F-001 и E-001 нет
+        let (v15, occ15) = engine.update(&roi, &tracks, 640, 360, 15.0);
+        assert_eq!(v15.len(), 1);
+        assert_eq!(v15[0].event_type, "overstay");
+        assert!(occ15.iter().all(|z| z.status == "violation"));
+    }
+
+    #[test]
+    fn transit_through_no_stop_does_not_trigger_violation() {
+        let roi = test_roi();
+        let mut engine = RuleEngine::new(2.0);
+        let in_driveway = vec![make_track(10, 210.0, 110.0, 310.0, 190.0)];
+
+        let (v1, _) = engine.update(&roi, &in_driveway, 640, 360, 0.0);
+        let (v2, _) = engine.update(&roi, &in_driveway, 640, 360, 5.0); // меньше лимита 10с
+        let (v3, occ3) = engine.update(&roi, &[], 640, 360, 8.0);       // машина уехала (> grace_sec)
+
+        assert!(v1.is_empty() && v2.is_empty() && v3.is_empty());
+        let f001 = occ3.iter().find(|z| z.zone_id == "F-001").unwrap();
+        assert_eq!(f001.status, "free");
+    }
+}
