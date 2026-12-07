@@ -21,4 +21,5 @@ target/
 *.dll
 
 *.mp4
+!new_parking.mp4
 origin/main
