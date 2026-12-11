@@ -18,6 +18,7 @@ from PIL import Image, UnidentifiedImageError
 from .models import Event, EventPatch, Heartbeat, Occupancy, ROIConfig, aware
 
 ROOT = Path(__file__).resolve().parent
+DEMO_VIDEO_DIR = ROOT.parent / "docs" / "demo"
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 32_000_000
 
@@ -156,6 +157,20 @@ def create_app(storage_dir: Path | None = None):
     @app.post("/api/v1/ingest/snapshots", status_code=201)
     async def snapshot_upload(request: Request):
         return await upload(request, "snapshots")
+
+    @app.get("/api/v1/videos")
+    async def videos():
+        return sorted(p.name for p in DEMO_VIDEO_DIR.glob("*.mp4") if p.is_file())
+
+    @app.get("/media/demo-video/{name}")
+    async def demo_video(name: str):
+        if Path(name).name != name or not name.lower().endswith(".mp4"):
+            raise HTTPException(404)
+        folder = DEMO_VIDEO_DIR.resolve()
+        path = (folder / name).resolve()
+        if path.parent != folder or not path.is_file():
+            raise HTTPException(404)
+        return FileResponse(path, media_type="video/mp4")
 
     @app.get("/media/{folder}/{name}")
     async def media(folder: str, name: str):
