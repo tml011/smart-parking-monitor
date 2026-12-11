@@ -15,7 +15,7 @@ cargo build --release
 
 ## Быстрый запуск на Windows
 
-Из корня репозитория дважды щёлкнуть `start_engine.bat`: скрипт сам выставит `ORT_DYLIB_PATH`, проверит модель и сборку и при необходимости поднимет сервер. Варианты: `start_engine.bat fast` — без реального времени, `start_engine.bat fast путь\к\видео.mp4` — другой файл. Если ONNX Runtime DLL лежит не в `tools/onnxruntime-1.31/...`, задайте `ORT_DYLIB_PATH` вручную.
+Из корня репозитория дважды щёлкнуть `start_engine.bat`: скрипт покажет видео из `docs/demo`, попросит выбрать нужное, сам выставит `ORT_DYLIB_PATH`, проверит модель и сборку и при необходимости поднимет сервер. Варианты: `start_engine.bat fast` — без реального времени, `start_engine.bat demo_parking.mp4` — сразу заданное видео, `start_engine.bat fast new_parking.mp4` — ускоренный прогон заданного видео. Если ONNX Runtime DLL лежит не в `tools/onnxruntime-1.31/...`, задайте `ORT_DYLIB_PATH` вручную.
 
 ## Команды запуска (из папки `engine/`)
 
