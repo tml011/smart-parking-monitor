@@ -4,7 +4,9 @@
 
 ## Запуск в Windows
 
-Открыть PowerShell в корне `smart-parking-monitor`, где находятся `backend`, `ml`, `rust_dev`.
+Самый простой способ — дважды щёлкнуть `start.bat` в корне репозитория и выбрать режим «Демонстрация» или «Сервер». Скрипт сам создаст `.venv-web`, установит зависимости и откроет браузер.
+
+Ручной запуск: открыть PowerShell в корне `smart-parking-monitor`, где находятся `backend`, `ml`, `rust_dev`.
 
 ```powershell
 python -m venv .venv-web
