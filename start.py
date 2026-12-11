@@ -211,8 +211,8 @@ def prepare_engine_env() -> dict[str, str] | None:
     inference = ROOT / "rust_dev" / "inference.yaml"
     if not model.is_file() or not manifest.is_file() or not inference.is_file():
         print("Не найдены файлы движка в rust_dev/ (best_nms.onnx, model_manifest_latest.json, inference.yaml).")
-        print("Скачайте модель из Release v1.0.0:")
-        print("https://github.com/tml011/smart-parking-monitor/releases/tag/v1.0.0")
+        print("Скачайте модель из актуального релиза:")
+        print("https://github.com/tml011/smart-parking-monitor/releases/latest")
         return None
 
     for tool in ("ffmpeg", "ffprobe"):

@@ -22,7 +22,6 @@ target/
 
 *.mp4
 !docs/demo/*.mp4
-origin/main
 
 # Локальные инструменты (портативный Node.js и ONNX Runtime SDK)
 tools/node/
