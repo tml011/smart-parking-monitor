@@ -21,8 +21,7 @@ target/
 *.dll
 
 *.mp4
-!new_parking.mp4
-!demo_parking.mp4
+!docs/demo/*.mp4
 origin/main
 
 # Локальные инструменты (портативный Node.js и ONNX Runtime SDK)
