@@ -204,7 +204,7 @@ fn main() -> Result<()> {
                 println!("[OCC t={:.1}s] {}", video_sec, summary.join(" | "));
             }
             if let Some(cli) = client.as_mut()
-                && let Err(e) = cli.send_occupancy(&roi.camera_id, occupancy.clone())
+                && let Err(e) = cli.send_occupancy(&roi.camera_id, occupancy.clone(), video_sec)
             {
                 eprintln!("[err] отправка occupancy: {e}");
             }
@@ -225,7 +225,7 @@ fn main() -> Result<()> {
                 cli.flush_pending_events();
             }
             if let Some(cli) = client.as_mut()
-                && let Err(e) = cli.send_heartbeat(&roi.camera_id, cur_fps, avg_latency, "ok")
+                && let Err(e) = cli.send_heartbeat(&roi.camera_id, cur_fps, avg_latency, "ok", video_sec)
             {
                 eprintln!("[err] отправка heartbeat: {e}");
             }
