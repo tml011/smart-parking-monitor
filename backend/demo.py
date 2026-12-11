@@ -16,7 +16,9 @@ def main():
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--live", action="store_true", help="Continue heartbeat and occupancy every 2 seconds")
     parser.add_argument("--replace-config", action="store_true", help="Explicitly replace existing zones with demo zones")
+    parser.add_argument("--video-duration", type=float, default=0.0, help="Loop video_time_sec every N seconds (0 = no loop)")
     args = parser.parse_args()
+    started = time.monotonic()
 
     def request(method, path, value=None, raw=None):
         data = raw if raw is not None else json.dumps(value).encode() if value is not None else None
@@ -69,8 +71,10 @@ def main():
     try:
         while True:
             timestamp = datetime.now(timezone.utc).isoformat()
-            request("POST","/api/v1/ingest/heartbeat",dict(camera_id="cam-01",timestamp=timestamp,fps=25.0,latency_ms=18.4,status="ok"))
-            request("POST","/api/v1/ingest/occupancy",dict(camera_id="cam-01",timestamp=timestamp,zones=[dict(zone_id=z["id"],status="violation" if z["id"] in ("P-003","F-001","E-001") else "occupied" if z["id"] in occupied else "free",track_ids=occupied.get(z["id"],[])) for z in zones]))
+            elapsed = time.monotonic() - started
+            video_time = elapsed % args.video_duration if args.video_duration > 0 else elapsed
+            request("POST","/api/v1/ingest/heartbeat",dict(camera_id="cam-01",timestamp=timestamp,video_time_sec=video_time,fps=25.0,latency_ms=18.4,status="ok"))
+            request("POST","/api/v1/ingest/occupancy",dict(camera_id="cam-01",timestamp=timestamp,video_time_sec=video_time,zones=[dict(zone_id=z["id"],status="violation" if z["id"] in ("P-003","F-001","E-001") else "occupied" if z["id"] in occupied else "free",track_ids=occupied.get(z["id"],[])) for z in zones]))
             if not args.live:
                 break
             time.sleep(2)

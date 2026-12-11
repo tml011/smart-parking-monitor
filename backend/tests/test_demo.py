@@ -20,6 +20,8 @@ def test_synthetic_producer(tmp_path, monkeypatch):
         monkeypatch.setattr(sys, "argv", ["demo"])
         demo.main()
         state = client.get("/api/v1/state").json()
+        assert state["occupancy"]["video_time_sec"] >= 0
+        assert state["heartbeat"]["video_time_sec"] >= 0
         assert len(state["config"]["zones"]) == 8
         parking = {z["id"] for z in state["config"]["zones"] if z["type"] == "parking"}
         assert sum(z["status"] == "free" for z in state["occupancy"]["zones"] if z["zone_id"] in parking) == 3
