@@ -72,6 +72,43 @@
               ><span><i class="dot unknown"></i>Нет данных</span>
             </div>
           </section>
+          <section class="panel video-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Видео</h2>
+                <p id="monitorVideoName">Файл не выбран</p>
+              </div>
+              <label class="button secondary"
+                >Открыть видео<input
+                  id="monitorVideoFile"
+                  type="file"
+                  accept="video/*"
+                  class="file-input" /></label>
+            </div>
+            <div class="canvas-wrap video-wrap">
+              <video
+                id="monitorVideo"
+                class="locked"
+                muted
+                playsinline
+                disablepictureinpicture
+                preload="metadata"
+              ></video>
+              <div id="monitorVideoEmpty" class="video-empty">
+                <strong>Видео не выбрано</strong>
+                <span>Откройте локальный файл или выберите демо-видео ниже</span>
+              </div>
+            </div>
+            <div class="video-meta">
+              <select id="monitorVideoSource" aria-label="Демо-видео">
+                <option value="">Локальный файл</option>
+              </select>
+              <label class="check">
+                <input id="monitorVideoFollow" type="checkbox" checked />
+                Синхронизация
+              </label>
+            </div>
+          </section>
           <aside class="panel">
             <div class="panel-head">
               <h2>Зоны камеры</h2>

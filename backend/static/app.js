@@ -30,7 +30,11 @@ let live,
   page = 0,
   total = 0,
   currentEvent = null,
-  videoURL = null;
+  videoURL = null,
+  monitorVideoURL = null,
+  lastVideoSync = null,
+  videoSeekFromSync = false,
+  videoSeekTimer = null;
 let inspectedId = null;
 const images = new Map();
 const clone = (v) => structuredClone(v);
@@ -88,6 +92,94 @@ function mark() {
   dirty = true;
   $("dirty").classList.add("unsaved");
   $("dirty").textContent = "Не сохранено";
+}
+function setMonitorVideo(src, label, remember) {
+  const player = $("monitorVideo");
+  if (monitorVideoURL) URL.revokeObjectURL(monitorVideoURL);
+  monitorVideoURL = src.startsWith("blob:") ? src : null;
+  player.src = src;
+  player.muted = true;
+  lastVideoSync = null;
+  $("monitorVideoName").textContent = label;
+  $("monitorVideoEmpty").hidden = true;
+  player.load();
+  if (remember) localStorage.setItem("monitorVideo", remember);
+}
+function seekVideo(target) {
+  const player = $("monitorVideo");
+  videoSeekFromSync = true;
+  clearTimeout(videoSeekTimer);
+  videoSeekTimer = setTimeout(() => {
+    videoSeekFromSync = false;
+  }, 1000);
+  try {
+    player.currentTime = target;
+  } catch {
+    videoSeekFromSync = false;
+  }
+}
+function setVideoInteractive(interactive) {
+  const player = $("monitorVideo");
+  player.classList.toggle("locked", !interactive);
+  if (interactive) player.setAttribute("controls", "");
+  else player.removeAttribute("controls");
+  player.title = interactive
+    ? ""
+    : "Синхронизировано с движком. Снимите галочку «Синхронизация», чтобы управлять вручную.";
+}
+function followVideo(seconds) {
+  const player = $("monitorVideo");
+  if (
+    !$("monitorVideoFollow").checked ||
+    !player.src ||
+    !Number.isFinite(seconds)
+  )
+    return;
+  const target = Math.max(0, seconds);
+  const now = performance.now();
+  if (lastVideoSync && now - lastVideoSync.wall >= 700) {
+    const engineRate =
+      (target - lastVideoSync.video) / ((now - lastVideoSync.wall) / 1000);
+    if (target + 0.5 < lastVideoSync.video) player.playbackRate = 1;
+    else if (engineRate > 0.1)
+      player.playbackRate = Math.min(2, Math.max(0.5, engineRate));
+    lastVideoSync = { video: target, wall: now };
+  } else if (!lastVideoSync) lastVideoSync = { video: target, wall: now };
+  if (Math.abs(player.currentTime - target) > 1) seekVideo(target);
+  if (player.paused) player.play().catch(() => {});
+}
+async function loadMonitorVideos() {
+  let videos = [];
+  try {
+    videos = await api("/api/v1/videos");
+  } catch {}
+  const select = $("monitorVideoSource");
+  select.replaceChildren(node("option", "Локальный файл"));
+  select.firstChild.value = "";
+  videos.forEach((name) => {
+    const option = node("option", name);
+    option.value = name;
+    select.append(option);
+  });
+  if (!videos.length) return;
+  let saved = null;
+  try {
+    saved = localStorage.getItem("monitorVideo");
+  } catch {}
+  const requested = new URLSearchParams(location.search).get("video");
+  const choice = videos.includes(requested)
+    ? requested
+    : videos.includes(saved)
+      ? saved
+      : videos.includes("new_parking.mp4")
+        ? "new_parking.mp4"
+        : videos[0];
+  select.value = choice;
+  setMonitorVideo(
+    `/media/demo-video/${encodeURIComponent(choice)}`,
+    choice,
+    choice,
+  );
 }
 function imageFor(ref) {
   if (!ref.image) return null;
@@ -278,6 +370,18 @@ function health() {
   $("latency").textContent = fresh
     ? `Задержка ${hb.latency_ms.toFixed(1)} мс`
     : "ожидание heartbeat";
+  const player = $("monitorVideo");
+  const occupancyFresh =
+    live?.occupancy &&
+    Date.now() - Date.parse(live.occupancy.received_at) < 15000;
+  if (
+    !fresh &&
+    !occupancyFresh &&
+    $("monitorVideoFollow").checked &&
+    player &&
+    !player.paused
+  )
+    player.pause();
 }
 function renderEditor() {
   if (!draft) return;
@@ -325,6 +429,8 @@ function applyState(data) {
     renderEditor();
   }
   renderMonitor();
+  const videoTime = live.occupancy?.video_time_sec ?? live.heartbeat?.video_time_sec;
+  if (Number.isFinite(videoTime)) followVideo(videoTime);
 }
 async function loadEvents() {
   const params = new URLSearchParams({
@@ -725,6 +831,69 @@ $("video").onerror = () =>
     "Браузер не смог открыть видео. Используйте поддерживаемый MP4 или загрузите JPEG/PNG кадр.",
     true,
   );
+$("monitorVideoFile").onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith("video/")) {
+    notice("Выберите видеофайл (MP4 или WebM).", true);
+    return;
+  }
+  $("monitorVideoSource").value = "";
+  try {
+    localStorage.removeItem("monitorVideo");
+  } catch {}
+  const url = URL.createObjectURL(file);
+  setMonitorVideo(url, file.name);
+  $("monitorVideo").play().catch(() => {});
+  e.target.value = "";
+  e.target.blur();
+};
+$("monitorVideoSource").onchange = (e) => {
+  const name = e.target.value;
+  if (!name) return;
+  setMonitorVideo(`/media/demo-video/${encodeURIComponent(name)}`, name, name);
+  const videoTime =
+    live?.occupancy?.video_time_sec ?? live?.heartbeat?.video_time_sec;
+  if (Number.isFinite(videoTime)) followVideo(videoTime);
+};
+$("monitorVideoFollow").onchange = () => {
+  const player = $("monitorVideo");
+  const enabled = $("monitorVideoFollow").checked;
+  setVideoInteractive(!enabled);
+  if (!enabled) {
+    player.playbackRate = 1;
+    return;
+  }
+  const videoTime =
+    live?.occupancy?.video_time_sec ?? live?.heartbeat?.video_time_sec;
+  if (Number.isFinite(videoTime)) followVideo(videoTime);
+};
+$("monitorVideo").addEventListener("seeked", () => {
+  clearTimeout(videoSeekTimer);
+  videoSeekFromSync = false;
+});
+$("monitorVideo").addEventListener("seeking", () => {
+  if (videoSeekFromSync || !$("monitorVideoFollow").checked) return;
+  const videoTime =
+    live?.occupancy?.video_time_sec ?? live?.heartbeat?.video_time_sec;
+  if (Number.isFinite(videoTime)) seekVideo(videoTime);
+});
+$("monitorVideo").onloadedmetadata = () => {
+  const videoTime =
+    live?.occupancy?.video_time_sec ?? live?.heartbeat?.video_time_sec;
+  if (Number.isFinite(videoTime)) followVideo(videoTime);
+  else {
+    try {
+      $("monitorVideo").currentTime = 0.01;
+    } catch {}
+  }
+};
+$("monitorVideo").onerror = () =>
+  notice(
+    "Браузер не смог открыть видео. Используйте MP4 (H.264) или WebM.",
+    true,
+  );
+setVideoInteractive(!$("monitorVideoFollow").checked);
 document.querySelectorAll(".tab").forEach(
   (b) =>
     (b.onclick = () => {
@@ -733,6 +902,8 @@ document.querySelectorAll(".tab").forEach(
         .forEach((x) => x.classList.toggle("active", x === b));
       $("monitor").hidden = b.dataset.tab !== "monitor";
       $("editor").hidden = b.dataset.tab !== "editor";
+      if (b.dataset.tab !== "monitor" && !$("monitorVideo").paused)
+        $("monitorVideo").pause();
       drawAll();
     }),
 );
@@ -798,9 +969,11 @@ function connect() {
       renderMonitor();
     } else if (m.type === "heartbeat") {
       live.heartbeat = m.data;
+      followVideo(m.data.video_time_sec);
       health();
     } else if (m.type === "occupancy") {
       live.occupancy = m.data;
+      followVideo(m.data.video_time_sec);
       renderMonitor();
     } else if (m.type === "event" || m.type === "event_updated") {
       await loadEvents();
@@ -817,5 +990,6 @@ setInterval(() => {
 run(async () => {
   applyState(await api("/api/v1/state"));
   await loadEvents();
+  await loadMonitorVideos();
   connect();
 })();
