@@ -104,21 +104,27 @@ def test_websocket_and_occupancy(client, config, event):
         assert ws.receive_json()["type"] == "event"
         client.patch("/api/v1/events/"+event["event_id"],json={"status":"confirmed"})
         assert ws.receive_json()["data"]["status"] == "confirmed"
-        occ = {"timestamp":"2026-12-06T12:00:00Z","zones":[{"zone_id":z["id"],"status":"free","track_ids":[]} for z in config["zones"]]}
+        occ = {"timestamp":"2026-12-06T12:00:00Z","video_time_sec":12.5,"video_name":"new_parking.mp4","zones":[{"zone_id":z["id"],"status":"free","track_ids":[]} for z in config["zones"]]}
         assert client.post("/api/v1/ingest/occupancy",json=occ).status_code == 200
-        assert ws.receive_json()["type"] == "occupancy"
+        message = ws.receive_json()
+        assert message["type"] == "occupancy"
+        assert message["data"]["video_name"] == "new_parking.mp4"
         assert client.post("/api/v1/ingest/occupancy",json=occ).status_code == 409
         broken = deepcopy(occ); broken["zones"].pop()
         assert client.post("/api/v1/ingest/occupancy",json=broken).status_code == 422
-        hb = dict(timestamp="2026-12-06T12:00:00Z",fps=25,latency_ms=12,status="ok")
+        hb = dict(timestamp="2026-12-06T12:00:00Z",video_time_sec=12.5,video_name="new_parking.mp4",fps=25,latency_ms=12,status="ok")
         assert client.post("/api/v1/ingest/heartbeat",json=hb).status_code == 200
-        assert ws.receive_json()["type"] == "heartbeat"
+        message = ws.receive_json()
+        assert message["type"] == "heartbeat"
+        assert message["data"]["video_name"] == "new_parking.mp4"
         assert client.post("/api/v1/ingest/heartbeat",json=hb).status_code == 409
         client.put("/api/v1/config",json=config)
         assert ws.receive_json()["type"] == "config"
         assert client.get("/api/v1/state").json()["occupancy"] is None
     with client.websocket_connect("/ws/live") as ws:
-        assert ws.receive_json()["data"]["heartbeat"]["fps"] == 25
+        heartbeat = ws.receive_json()["data"]["heartbeat"]
+        assert heartbeat["fps"] == 25
+        assert heartbeat["video_name"] == "new_parking.mp4"
 
 
 def test_uploads_and_private_files(client):

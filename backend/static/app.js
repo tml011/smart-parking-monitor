@@ -32,6 +32,8 @@ let live,
   currentEvent = null,
   videoURL = null,
   monitorVideoURL = null,
+  monitorVideoCurrent = null,
+  engineVideoName = null,
   lastVideoSync = null,
   videoSeekFromSync = false,
   videoSeekTimer = null;
@@ -105,6 +107,16 @@ function setMonitorVideo(src, label, remember) {
   player.load();
   if (remember) localStorage.setItem("monitorVideo", remember);
 }
+function selectEngineVideo(name) {
+  if (!name) return;
+  engineVideoName = name;
+  if (!$("monitorVideoFollow").checked || monitorVideoCurrent === name) return;
+  const select = $("monitorVideoSource");
+  if (![...select.options].some((option) => option.value === name)) return;
+  select.value = name;
+  setMonitorVideo(`/media/demo-video/${encodeURIComponent(name)}`, name, name);
+  monitorVideoCurrent = name;
+}
 function seekVideo(target) {
   const player = $("monitorVideo");
   videoSeekFromSync = true;
@@ -167,14 +179,23 @@ async function loadMonitorVideos() {
     saved = localStorage.getItem("monitorVideo");
   } catch {}
   const requested = new URLSearchParams(location.search).get("video");
-  const choice = videos.includes(requested)
-    ? requested
-    : videos.includes(saved)
-      ? saved
-      : videos.includes("new_parking.mp4")
-        ? "new_parking.mp4"
-        : videos[0];
+  const engineChoice =
+    $("monitorVideoFollow").checked &&
+    engineVideoName &&
+    videos.includes(engineVideoName)
+      ? engineVideoName
+      : null;
+  const choice =
+    engineChoice ||
+    (videos.includes(requested)
+      ? requested
+      : videos.includes(saved)
+        ? saved
+        : videos.includes("new_parking.mp4")
+          ? "new_parking.mp4"
+          : videos[0]);
   select.value = choice;
+  monitorVideoCurrent = choice;
   setMonitorVideo(
     `/media/demo-video/${encodeURIComponent(choice)}`,
     choice,
@@ -429,6 +450,11 @@ function applyState(data) {
     renderEditor();
   }
   renderMonitor();
+  engineVideoName =
+    live.occupancy?.video_name ??
+    live.heartbeat?.video_name ??
+    engineVideoName;
+  selectEngineVideo(engineVideoName);
   const videoTime = live.occupancy?.video_time_sec ?? live.heartbeat?.video_time_sec;
   if (Number.isFinite(videoTime)) followVideo(videoTime);
 }
@@ -839,6 +865,9 @@ $("monitorVideoFile").onchange = (e) => {
     return;
   }
   $("monitorVideoSource").value = "";
+  $("monitorVideoFollow").checked = false;
+  setVideoInteractive(true);
+  monitorVideoCurrent = null;
   try {
     localStorage.removeItem("monitorVideo");
   } catch {}
@@ -851,7 +880,17 @@ $("monitorVideoFile").onchange = (e) => {
 $("monitorVideoSource").onchange = (e) => {
   const name = e.target.value;
   if (!name) return;
+  monitorVideoCurrent = name;
   setMonitorVideo(`/media/demo-video/${encodeURIComponent(name)}`, name, name);
+  if (
+    engineVideoName &&
+    name !== engineVideoName &&
+    $("monitorVideoFollow").checked
+  ) {
+    $("monitorVideoFollow").checked = false;
+    setVideoInteractive(true);
+    notice("Синхронизация выключена: выбрано другое видео.");
+  }
   const videoTime =
     live?.occupancy?.video_time_sec ?? live?.heartbeat?.video_time_sec;
   if (Number.isFinite(videoTime)) followVideo(videoTime);
@@ -864,6 +903,7 @@ $("monitorVideoFollow").onchange = () => {
     player.playbackRate = 1;
     return;
   }
+  selectEngineVideo(engineVideoName);
   const videoTime =
     live?.occupancy?.video_time_sec ?? live?.heartbeat?.video_time_sec;
   if (Number.isFinite(videoTime)) followVideo(videoTime);
@@ -969,10 +1009,14 @@ function connect() {
       renderMonitor();
     } else if (m.type === "heartbeat") {
       live.heartbeat = m.data;
+      engineVideoName = m.data.video_name ?? engineVideoName;
+      selectEngineVideo(engineVideoName);
       followVideo(m.data.video_time_sec);
       health();
     } else if (m.type === "occupancy") {
       live.occupancy = m.data;
+      engineVideoName = m.data.video_name ?? engineVideoName;
+      selectEngineVideo(engineVideoName);
       followVideo(m.data.video_time_sec);
       renderMonitor();
     } else if (m.type === "event" || m.type === "event_updated") {

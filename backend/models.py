@@ -132,6 +132,7 @@ class Occupancy(Contract):
     camera_id: Literal["cam-01"] = "cam-01"
     timestamp: datetime
     video_time_sec: float | None = Field(default=None, ge=0)
+    video_name: str | None = Field(default=None, max_length=255, pattern=r"^[^/\\]+$")
     zones: list[OccupancyZone] = Field(max_length=200)
 
     @field_validator("timestamp")
@@ -150,6 +151,7 @@ class Heartbeat(Contract):
     camera_id: Literal["cam-01"] = "cam-01"
     timestamp: datetime
     video_time_sec: float | None = Field(default=None, ge=0)
+    video_name: str | None = Field(default=None, max_length=255, pattern=r"^[^/\\]+$")
     fps: float = Field(ge=0, le=10000)
     latency_ms: float = Field(ge=0)
     status: Literal["ok", "degraded", "error"] = "ok"

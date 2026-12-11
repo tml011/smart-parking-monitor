@@ -53,6 +53,12 @@
       "title": "Video Time Sec",
       "type": "number"
     },
+    "video_name": {
+      "maxLength": 255,
+      "pattern": "^[^/\\\\]+$",
+      "title": "Video Name",
+      "type": "string"
+    },
     "zones": {
       "items": {
         "$ref": "#/$defs/OccupancyZone"

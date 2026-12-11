@@ -22,6 +22,8 @@ struct OccupancyPayload {
     camera_id: String,
     timestamp: String,
     video_time_sec: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    video_name: Option<String>,
     zones: Vec<OccupancyZonePayload>,
 }
 
@@ -30,6 +32,8 @@ struct HeartbeatPayload {
     camera_id: String,
     timestamp: String,
     video_time_sec: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    video_name: Option<String>,
     fps: f64,
     latency_ms: f64,
     status: String,
@@ -176,12 +180,14 @@ impl BackendClient {
         camera_id: &str,
         zones: Vec<OccupancyZonePayload>,
         video_time_sec: f64,
+        video_name: Option<&str>,
     ) -> Result<()> {
         let ts = next_monotonic_ts(&mut self.last_occ_ts);
         let payload = OccupancyPayload {
             camera_id: camera_id.to_string(),
             timestamp: fmt_utc(ts),
             video_time_sec: video_time_sec.max(0.0),
+            video_name: video_name.map(str::to_string),
             zones,
         };
         let url = format!("{}/api/v1/ingest/occupancy", self.base_url);
@@ -201,12 +207,14 @@ impl BackendClient {
         latency_ms: f64,
         status: &str,
         video_time_sec: f64,
+        video_name: Option<&str>,
     ) -> Result<()> {
         let ts = next_monotonic_ts(&mut self.last_hb_ts);
         let payload = HeartbeatPayload {
             camera_id: camera_id.to_string(),
             timestamp: fmt_utc(ts),
             video_time_sec: video_time_sec.max(0.0),
+            video_name: video_name.map(str::to_string),
             fps: fps.clamp(0.0, 10000.0),
             latency_ms: latency_ms.max(0.0),
             status: status.to_string(),

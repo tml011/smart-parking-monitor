@@ -105,6 +105,14 @@ fn main() -> Result<()> {
         .source
         .as_deref()
         .context("Укажите --source <видео/rtsp> или --check-image <картинка>")?;
+    let video_name = if source.starts_with("rtsp://")
+        || source.starts_with("http://")
+        || source.starts_with("https://")
+    {
+        None
+    } else {
+        Path::new(source).file_name().and_then(|name| name.to_str())
+    };
 
     let mut client = if args.no_send {
         None
@@ -204,7 +212,7 @@ fn main() -> Result<()> {
                 println!("[OCC t={:.1}s] {}", video_sec, summary.join(" | "));
             }
             if let Some(cli) = client.as_mut()
-                && let Err(e) = cli.send_occupancy(&roi.camera_id, occupancy.clone(), video_sec)
+                && let Err(e) = cli.send_occupancy(&roi.camera_id, occupancy.clone(), video_sec, video_name)
             {
                 eprintln!("[err] отправка occupancy: {e}");
             }
@@ -225,7 +233,7 @@ fn main() -> Result<()> {
                 cli.flush_pending_events();
             }
             if let Some(cli) = client.as_mut()
-                && let Err(e) = cli.send_heartbeat(&roi.camera_id, cur_fps, avg_latency, "ok", video_sec)
+                && let Err(e) = cli.send_heartbeat(&roi.camera_id, cur_fps, avg_latency, "ok", video_sec, video_name)
             {
                 eprintln!("[err] отправка heartbeat: {e}");
             }
